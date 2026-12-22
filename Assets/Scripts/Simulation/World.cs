@@ -69,6 +69,9 @@ namespace Swarm.Simulation
         private const float FireRatePerUpgrade = 0.15f;
         private const float HealPerChoice = 5f;
 
+        // Every choice makes all weapons stronger, so upgrades are worth more the longer a round lasts.
+        private const float PowerPerChoice = 0.05f;
+
         // Choosing takes the thumb off the joystick, so allow a moment to get moving again.
         private const float SafeSecondsAfterChoice = 0.3f;
         private const float FlashSeconds = 0.08f;
@@ -88,10 +91,11 @@ namespace Swarm.Simulation
 
         private readonly SpatialGrid grid = new SpatialGrid(MaxEnemies);
         private readonly int stressCount;
+        private readonly bool[] met = new bool[(int)EnemyKind.Boss + 1];
         private RandomSource random;
         private float hitCooldownLeft;
         private float untilBoss = SecondsBetweenBosses;
-        private bool isBossAlive;
+        private int bossRounds;
         private float spawnCredit = StartingEnemies;
 
         /// <param name="seed">The same seed and input replay the same round.</param>
@@ -173,6 +177,15 @@ namespace Swarm.Simulation
         public float HealthFactor =>
             1f + (ExtraHealthPerMinute * Minutes) + (ExtraHealthPerMinuteSquared * Minutes * Minutes);
 
+        /// <summary>World units per second, with upgrades.</summary>
+        public float PlayerMoveSpeed => PlayerSpeed * (1f + (SpeedPerUpgrade * Upgrades.LevelOf(UpgradeKind.MoveSpeed)));
+
+        /// <summary>How fast every weapon works, where 1 is normal.</summary>
+        public float FireRate => 1f + (FireRatePerUpgrade * Upgrades.LevelOf(UpgradeKind.FireRate));
+
+        /// <summary>How many times the normal damage every weapon does. Grows with each choice taken.</summary>
+        public float WeaponPower => 1f + (PowerPerChoice * Upgrades.ChoicesTaken);
+
         /// <summary>Distance from the player at which enemies appear. Set it just outside the view.</summary>
         public float SpawnRadius { get; set; } = 17f;
 
@@ -181,6 +194,23 @@ namespace Swarm.Simulation
         private int TargetCount => stressCount > 0
             ? stressCount
             : (int)Math.Min(EnemyLimit, StartingEnemies + (ExtraEnemiesPerMinute * Minutes));
+
+        /// <summary>True once a bug of this kind has appeared in this round.</summary>
+        public bool HasMet(EnemyKind kind) => met[(int)kind];
+
+        /// <summary>Health of a bug that appears now.</summary>
+        /// <param name="kind">The kind of bug.</param>
+        /// <param name="armourBroken">True for what is left when an armoured bug loses its armour.</param>
+        public float HealthOf(EnemyKind kind, bool armourBroken = false) =>
+            EnemyStats.Health(kind) * HealthFactor * (armourBroken ? UnarmouredShare : 1f);
+
+        /// <summary>World units per second now.</summary>
+        public float SpeedOf(EnemyKind kind, bool armourBroken = false) =>
+            EnemyStats.Speed(kind) * SpeedFactor * (armourBroken ? BrokenArmourSpeedFactor : 1f);
+
+        /// <summary>Health that the player loses to one hit now.</summary>
+        public float DamageOf(EnemyKind kind, bool armourBroken = false) =>
+            HitDamage * DamageFactor * HitFactor(kind, armourBroken);
 
         /// <summary>Adds an enemy at a position. Does nothing when the swarm is full.</summary>
         public void Spawn(EnemyKind kind, float x, float y)
@@ -191,7 +221,8 @@ namespace Swarm.Simulation
             }
 
             Kinds[Count] = kind;
-            EnemyHealth[Count] = EnemyMaxHealth[Count] = EnemyStats.Health(kind) * HealthFactor;
+            EnemyHealth[Count] = EnemyMaxHealth[Count] = HealthOf(kind);
+            met[(int)kind] = true;
             EnemyFlash[Count] = 0f;
             Powers.Reset(Count);
             Place(Count, x, y);
@@ -226,7 +257,7 @@ namespace Swarm.Simulation
             Separate();
             ResolvePlayerContact();
             Powers.Step(dt, ref random);
-            Arsenal.Step(dt, 1f + (FireRatePerUpgrade * Upgrades.LevelOf(UpgradeKind.FireRate)));
+            Arsenal.Step(dt, FireRate);
             RemoveDead();
             if (Phase == RoundPhase.Playing && stressCount == 0 && Upgrades.TryDeal(dt, ref random))
             {
@@ -302,23 +333,30 @@ namespace Swarm.Simulation
             EnemyFlash[enemy] = FlashSeconds;
         }
 
-        /// <summary>Sends the next boss when it is due. The wait only runs while no boss lives.</summary>
+        /// <summary>
+        /// Sends the next boss round when it is due: one boss, then two, then three. The wait only
+        /// runs while no boss lives.
+        /// </summary>
         internal void StepBoss(float dt)
         {
-            if (isBossAlive)
+            if (CountOf(EnemyKind.Boss) > 0)
             {
                 return;
             }
 
             untilBoss -= dt;
-            if (untilBoss > 0f || Count >= MaxEnemies)
+            if (untilBoss > 0f || Count + bossRounds >= MaxEnemies)
             {
                 return;
             }
 
-            Spawn(EnemyKind.Boss, 0f, 0f);
-            PlaceOnRing(Count - 1);
-            isBossAlive = true;
+            bossRounds++;
+            for (int i = 0; i < bossRounds; i++)
+            {
+                Spawn(EnemyKind.Boss, 0f, 0f);
+                PlaceOnRing(Count - 1);
+            }
+
             untilBoss = SecondsBetweenBosses;
         }
 
@@ -355,6 +393,12 @@ namespace Swarm.Simulation
             }
         }
 
+        // How many times the damage of a normal bug.
+        private static float HitFactor(EnemyKind kind, bool armourBroken) =>
+            kind == EnemyKind.Boss ? BossDamageFactor
+            : armourBroken ? BrokenArmourDamageFactor
+            : 1f;
+
         private static float Length(float x, float y) => MathF.Sqrt((x * x) + (y * y));
 
         // Counts down, so that the bug moved into a gap has already been checked.
@@ -372,7 +416,6 @@ namespace Swarm.Simulation
                 float y = Y[i];
                 Remove(i);
                 Kills++;
-                isBossAlive &= kind != EnemyKind.Boss;
                 Upgrades.AddPoints(EnemyStats.PointsFor(kind));
                 if (kind == EnemyKind.Splitter)
                 {
@@ -398,8 +441,7 @@ namespace Swarm.Simulation
 
         private void MovePlayer(float dt, float moveX, float moveY)
         {
-            float speed = PlayerSpeed * (1f + (SpeedPerUpgrade * Upgrades.LevelOf(UpgradeKind.MoveSpeed)));
-            float scale = speed * dt / Math.Max(1f, Length(moveX, moveY));
+            float scale = PlayerMoveSpeed * dt / Math.Max(1f, Length(moveX, moveY));
             PreviousPlayerX = PlayerX;
             PreviousPlayerY = PlayerY;
             PlayerX += moveX * scale;
@@ -488,7 +530,7 @@ namespace Swarm.Simulation
                 }
                 else if (distance > Tiny && !Powers.HoldsStill(i, distance))
                 {
-                    float move = SpeedOf(i) * dt / distance;
+                    float move = SpeedOf(Kinds[i], IsArmourBroken(i)) * dt / distance;
                     X[i] += dx * move;
                     Y[i] += dy * move;
                 }
@@ -497,20 +539,31 @@ namespace Swarm.Simulation
 
         private bool IsArmourBroken(int enemy) => Kinds[enemy] == EnemyKind.Armoured && !HasArmour(enemy);
 
-        private float SpeedOf(int enemy) =>
-            EnemyStats.Speed(Kinds[enemy]) * SpeedFactor * (IsArmourBroken(enemy) ? BrokenArmourSpeedFactor : 1f);
-
-        private float DamageFactorOf(int enemy) =>
-            Kinds[enemy] == EnemyKind.Boss ? BossDamageFactor
-            : IsArmourBroken(enemy) ? BrokenArmourDamageFactor
-            : 1f;
-
         private void Separate()
         {
             grid.Rebuild(X, Y, Count, PlayerX, PlayerY);
             for (int i = 0; i < Count; i++)
             {
-                PushNeighboursApart(i);
+                if (Kinds[i] == EnemyKind.Boss)
+                {
+                    PushBossesApart(i);
+                }
+                else
+                {
+                    PushNeighboursApart(i);
+                }
+            }
+        }
+
+        // Bosses are too large for the cells of the grid, and there are few, so check every pair.
+        private void PushBossesApart(int boss)
+        {
+            for (int j = boss + 1; j < Count; j++)
+            {
+                if (Kinds[j] == EnemyKind.Boss)
+                {
+                    PushApart(boss, j);
+                }
             }
         }
 
@@ -538,8 +591,8 @@ namespace Swarm.Simulation
 
         private bool PushApart(int i, int j)
         {
-            // A boss walks through the crowd. It is also too large for the cells of the grid.
-            if (Kinds[i] == EnemyKind.Boss || Kinds[j] == EnemyKind.Boss)
+            // A boss walks through the crowd, but not through another boss.
+            if ((Kinds[i] == EnemyKind.Boss) != (Kinds[j] == EnemyKind.Boss))
             {
                 return false;
             }
@@ -576,7 +629,7 @@ namespace Swarm.Simulation
                 }
 
                 Normalise(ref dx, ref dy, Length(dx, dy));
-                float damage = DamageFactorOf(i);
+                float damage = HitFactor(Kinds[i], IsArmourBroken(i));
                 float distance = damage > 1f ? reach + HeavyBounce : reach;
                 X[i] = PlayerX + (dx * distance);
                 Y[i] = PlayerY + (dy * distance);

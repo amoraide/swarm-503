@@ -27,6 +27,9 @@ namespace Swarm.Game
         /// <summary>Where the last tap was, in screen pixels.</summary>
         public Vector2 TapPosition { get; private set; }
 
+        /// <summary>True in the frame in which the P key goes down.</summary>
+        public static bool PauseKey => Input.GetKeyDown(KeyCode.P);
+
         /// <summary>Joystick centre, in screen pixels.</summary>
         public Vector2 Centre { get; private set; }
 

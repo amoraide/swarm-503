@@ -34,6 +34,7 @@ namespace Swarm.Game
         private int bestSeconds;
         private bool roundRecorded;
         private float secondsStopped;
+        private bool isPaused;
 
         /// <summary>Prepares a round. Also used by the editor to render previews.</summary>
         public void Setup(Camera camera, Palette palette, int stressCount, uint seed)
@@ -80,7 +81,7 @@ namespace Swarm.Game
         {
             bool playing = world.Phase == RoundPhase.Playing;
             float blend = playing ? unspentSeconds / StepSeconds : 1f;
-            worldRenderer.Draw(world, blend, halfView, playing ? input : null);
+            worldRenderer.Draw(world, blend, halfView, playing && !isPaused ? input : null);
         }
 
         private static uint NewSeed() => (uint)Environment.TickCount;
@@ -94,8 +95,11 @@ namespace Swarm.Game
         private void Update()
         {
             input.Read();
-            if (world.Phase == RoundPhase.Playing)
+            bool wasPaused = isPaused;
+            UpdatePause();
+            if (isPaused || wasPaused || world.Phase == RoundPhase.Playing)
             {
+                // The tap that closes the pause screen must not also pick a card.
                 secondsStopped = 0f;
             }
             else
@@ -108,7 +112,11 @@ namespace Swarm.Game
             }
 
             FitView(Screen.width, Screen.height);
-            Advance(Mathf.Min(Time.unscaledDeltaTime, MaxFrameSeconds), input.Move);
+            if (!isPaused)
+            {
+                Advance(Mathf.Min(Time.unscaledDeltaTime, MaxFrameSeconds), input.Move);
+            }
+
             if (world.IsOver && !roundRecorded)
             {
                 RecordRound();
@@ -118,7 +126,7 @@ namespace Swarm.Game
             hud.Update(world, bestSeconds, Time.unscaledDeltaTime);
         }
 
-        private void OnGUI() => hud.Draw(world);
+        private void OnGUI() => hud.Draw(world, isPaused);
 
         private void StartRound(uint seed)
         {
@@ -126,6 +134,24 @@ namespace Swarm.Game
             unspentSeconds = 0f;
             roundRecorded = false;
             secondsStopped = 0f;
+        }
+
+        private void UpdatePause()
+        {
+            if (isPaused)
+            {
+                isPaused = !input.Tapped && !PlayerInput.PauseKey;
+                return;
+            }
+
+            // Input counts from the bottom of the screen, and the GUI from the top.
+            var tap = new Vector2(input.TapPosition.x, Screen.height - input.TapPosition.y);
+            bool onButton = input.Tapped && StatsLayout.Button(StatsLayout.SafeRegion()).Contains(tap);
+            if (!world.IsOver && (onButton || PlayerInput.PauseKey))
+            {
+                isPaused = true;
+                hud.OpenStats(world);
+            }
         }
 
         // Needs a new tap, because the thumb is usually already down when a round stops.

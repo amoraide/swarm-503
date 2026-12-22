@@ -22,7 +22,7 @@ namespace Swarm.Simulation
         /// <summary>Slow until its armour breaks, then fast and dangerous.</summary>
         Armoured,
 
-        /// <summary>Comes alone, a minute after the round starts or the last boss dies.</summary>
+        /// <summary>One comes after a minute. Each later boss round has one more, a minute after the last boss dies.</summary>
         Boss,
     }
 

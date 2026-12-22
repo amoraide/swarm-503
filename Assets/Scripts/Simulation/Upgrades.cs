@@ -38,6 +38,9 @@ namespace Swarm.Simulation
         /// <summary>Choices dealt so far.</summary>
         public int ChoicesDealt { get; private set; }
 
+        /// <summary>Upgrades picked so far.</summary>
+        public int ChoicesTaken { get; private set; }
+
         /// <summary>Kill points since the last choice.</summary>
         public int Points { get; private set; }
 
@@ -102,6 +105,7 @@ namespace Swarm.Simulation
         internal void Take(int index)
         {
             levels[(int)offers[index]]++;
+            ChoicesTaken++;
             OfferCount = 0;
         }
     }

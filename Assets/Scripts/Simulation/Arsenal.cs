@@ -56,7 +56,7 @@ namespace Swarm.Simulation
         public int ShotCount { get; private set; }
 
         /// <summary>Blades spread evenly around the player.</summary>
-        public int SwordCount => (LevelOf(UpgradeKind.Sword) + 1) / 2;
+        public int SwordCount => HitsOf(UpgradeKind.Sword);
 
         /// <summary>Angle of the first blade, in radians.</summary>
         public float SwordAngle { get; private set; }
@@ -84,6 +84,39 @@ namespace Swarm.Simulation
 
         /// <summary>Seconds that the last lightning stays visible.</summary>
         public float LightningSecondsLeft { get; private set; }
+
+        /// <summary>
+        /// Damage of one hit. For the sword and drones, damage per second of contact at the
+        /// normal fire rate.
+        /// </summary>
+        public float DamageOf(UpgradeKind weapon)
+        {
+            int level = LevelOf(weapon);
+            float damage = weapon switch
+            {
+                UpgradeKind.Fireball => 8f + (2f * level),
+                UpgradeKind.Sword => 90f + (25f * level),
+                UpgradeKind.Blast => 8f + (4f * level),
+                UpgradeKind.Lightning => 10f + (3f * level),
+                UpgradeKind.Drones => 30f + (8f * level),
+                _ => 0f,
+            };
+            return damage * world.WeaponPower;
+        }
+
+        /// <summary>Shots, blades or drones at once, or the most bugs that one lightning hits.</summary>
+        public int HitsOf(UpgradeKind weapon)
+        {
+            int level = LevelOf(weapon);
+            return weapon switch
+            {
+                UpgradeKind.Fireball => 1 + (level / 2),
+                UpgradeKind.Sword => (level + 1) / 2,
+                UpgradeKind.Lightning => level + 2,
+                UpgradeKind.Drones => level,
+                _ => 1,
+            };
+        }
 
         /// <param name="dt">Step length in seconds.</param>
         /// <param name="rate">Fire rate, where 1 is normal.</param>
@@ -116,7 +149,7 @@ namespace Swarm.Simulation
 
             fireballWait = FireballSeconds;
             float aim = MathF.Atan2(world.Y[target] - world.PlayerY, world.X[target] - world.PlayerX);
-            int shots = 1 + (level / 2);
+            int shots = HitsOf(UpgradeKind.Fireball);
             for (int i = 0; i < shots; i++)
             {
                 FireShot(aim + ((i - ((shots - 1) / 2f)) * FireballSpread));
@@ -140,7 +173,7 @@ namespace Swarm.Simulation
 
         private void StepShots(float dt)
         {
-            float damage = 8f + (2f * LevelOf(UpgradeKind.Fireball));
+            float damage = DamageOf(UpgradeKind.Fireball);
             for (int i = ShotCount - 1; i >= 0; i--)
             {
                 ShotX[i] += shotVelocityX[i] * dt;
@@ -173,7 +206,7 @@ namespace Swarm.Simulation
         private void StepSword(float dt, float rate)
         {
             SwordAngle = (SwordAngle + (SwordTurn * rate * dt)) % (2f * MathF.PI);
-            float damage = (90f + (25f * LevelOf(UpgradeKind.Sword))) * rate * dt;
+            float damage = DamageOf(UpgradeKind.Sword) * rate * dt;
             for (int blade = 0; blade < SwordCount; blade++)
             {
                 float angle = SwordAngle + (blade * 2f * MathF.PI / SwordCount);
@@ -205,7 +238,7 @@ namespace Swarm.Simulation
                 DroneY[DroneCount] = world.PlayerY;
             }
 
-            float damage = (30f + (8f * level)) * rate * dt;
+            float damage = DamageOf(UpgradeKind.Drones) * rate * dt;
             for (int drone = 0; drone < DroneCount; drone++)
             {
                 int target = world.Nearest(DroneX[drone], DroneY[drone], DroneRange, droneTargets.AsSpan(0, drone));
@@ -263,12 +296,13 @@ namespace Swarm.Simulation
 
             // Each bug is hit once, by the step in which the ring passes it.
             float outer = inner + (BlastSpeed * dt);
+            float damage = DamageOf(UpgradeKind.Blast);
             for (int i = 0; i < world.Count; i++)
             {
                 float distance = world.DistanceToPlayer(i);
                 if (distance >= inner && distance < outer)
                 {
-                    world.DamageEnemy(i, 8f + (4f * level));
+                    world.DamageEnemy(i, damage);
                     world.PushAway(i, BlastPush, distance);
                 }
             }
@@ -290,7 +324,7 @@ namespace Swarm.Simulation
             float y = world.PlayerY;
             float range = LightningRange;
             int hits = 0;
-            while (hits < level + 2)
+            while (hits < HitsOf(UpgradeKind.Lightning))
             {
                 int target = world.Nearest(x, y, range, lightningHits.AsSpan(0, hits));
                 if (target < 0)
@@ -303,7 +337,7 @@ namespace Swarm.Simulation
                 y = world.Y[target];
                 LightningX[hits] = x;
                 LightningY[hits] = y;
-                world.DamageEnemy(target, 10f + (3f * level));
+                world.DamageEnemy(target, DamageOf(UpgradeKind.Lightning));
                 range = LightningJump;
             }
 

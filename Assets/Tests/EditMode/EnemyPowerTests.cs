@@ -124,7 +124,7 @@ public class EnemyPowerTests
     }
 
     [Test]
-    public void BossesNeverStackAndTheWaitStartsAfterTheKill()
+    public void EachBossRoundHasOneMoreAndWaitsForTheLastKill()
     {
         World world = WorldWith(EnemyKind.Tough, 12f);
         world.StepBoss(59f);
@@ -135,13 +135,36 @@ public class EnemyPowerTests
         world.StepBoss(300f);
         Assert.That(CountBosses(world), Is.EqualTo(1));
 
-        world.DamageEnemy(1, 100000f);
-        Step(world, 0f);
-        Assert.That(CountBosses(world), Is.Zero);
-        world.StepBoss(59f);
-        Assert.That(CountBosses(world), Is.Zero);
-        world.StepBoss(1.1f);
-        Assert.That(CountBosses(world), Is.EqualTo(1));
+        for (int round = 2; round <= 4; round++)
+        {
+            while (CountBosses(world) > 0)
+            {
+                // The wait must not run while any boss is left.
+                world.StepBoss(300f);
+                Assert.That(CountBosses(world), Is.LessThan(round));
+                world.DamageEnemy(Array.IndexOf(world.Kinds, EnemyKind.Boss), 100000f);
+                Step(world, 0f);
+            }
+
+            world.StepBoss(59f);
+            Assert.That(CountBosses(world), Is.Zero);
+            world.StepBoss(1.1f);
+            Assert.That(CountBosses(world), Is.EqualTo(round));
+        }
+    }
+
+    [Test]
+    public void BossesDoNotHideBehindEachOther()
+    {
+        World world = WorldWith(EnemyKind.Boss, 12f);
+        world.Spawn(EnemyKind.Boss, 12f, 0.1f);
+        for (int i = 0; i < 60; i++)
+        {
+            Step(world, 0f);
+        }
+
+        float apart = MathF.Sqrt(MathF.Pow(world.X[0] - world.X[1], 2f) + MathF.Pow(world.Y[0] - world.Y[1], 2f));
+        Assert.That(apart, Is.GreaterThan(EnemyStats.Radius(EnemyKind.Boss) * 1.8f));
     }
 
     private static int CountBosses(World world)

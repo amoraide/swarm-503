@@ -17,6 +17,7 @@ namespace Swarm.Game
         };
 
         private readonly Palette palette;
+        private readonly StatsPanel stats;
         private GUIStyle style;
         private string score = string.Empty;
         private string result = string.Empty;
@@ -29,6 +30,7 @@ namespace Swarm.Game
         public Hud(Palette palette)
         {
             this.palette = palette;
+            stats = new StatsPanel(palette);
         }
 
         /// <summary>Call once a frame.</summary>
@@ -53,8 +55,11 @@ namespace Swarm.Game
             }
         }
 
+        /// <summary>Call when the game is paused, before drawing it.</summary>
+        public void OpenStats(World world) => stats.Open(world);
+
         /// <summary>Call from OnGUI.</summary>
-        public void Draw(World world)
+        public void Draw(World world, bool isPaused)
         {
             if (Event.current.type != EventType.Repaint)
             {
@@ -69,11 +74,23 @@ namespace Swarm.Game
             float unit = Mathf.Min(Screen.width, Screen.height) / 100f;
             float top = Screen.height - Screen.safeArea.yMax + (3f * unit);
             Fill(new Rect(0f, 0f, Screen.width * world.Upgrades.Progress, unit), palette.Accent);
-            if (world.Phase != RoundPhase.Playing)
+            if (isPaused || world.Phase != RoundPhase.Playing)
             {
                 Color32 veil = palette.Paper;
                 veil.a = 215;
                 Fill(new Rect(0f, 0f, Screen.width, Screen.height), veil);
+            }
+
+            Rect region = StatsLayout.SafeRegion();
+            if (!world.IsOver)
+            {
+                DrawPauseButton(StatsLayout.Button(region));
+            }
+
+            if (isPaused)
+            {
+                stats.Draw(region);
+                return;
             }
 
             if (world.Phase == RoundPhase.Choosing)
@@ -92,6 +109,15 @@ namespace Swarm.Game
                 Label(result, middle + (16f * unit), 5f * unit);
                 Label("Tap to play again", middle + (28f * unit), 6f * unit);
             }
+        }
+
+        // Two bars, drawn as rectangles so that no icon has to be downloaded.
+        private void DrawPauseButton(Rect button)
+        {
+            Fill(button, palette.Line);
+            float unit = button.width / 10f;
+            Fill(new Rect(button.x + (3f * unit), button.y + (2.5f * unit), 1.4f * unit, 5f * unit), palette.Ink);
+            Fill(new Rect(button.x + (5.6f * unit), button.y + (2.5f * unit), 1.4f * unit, 5f * unit), palette.Ink);
         }
 
         private void DrawChoice(Upgrades upgrades, float unit)

@@ -6,9 +6,11 @@ A survivors-style arcade game for phone and desktop browsers. You are a server, 
 
 It needs Safari 16.4 or a recent version of another browser.
 
-Drag anywhere to move, or use the arrow keys or WASD. Weapons fire on their own. Every 10 seconds, or sooner with enough kills, pick one of three random power-ups: fireball, sword, blast, lightning, drones, attack speed or move speed.
+Drag anywhere to move, or use the arrow keys or WASD. Weapons fire on their own. Every 10 seconds, or sooner with enough kills, pick one of three random power-ups: fireball, sword, blast, lightning, drones, attack speed or move speed. Each pick also makes every weapon 5% stronger.
 
-The bugs get more numerous, faster, tougher and stronger until you die. Later ones teleport, launch drones, fire lasers or wear armour, and a boss comes a minute after the last one died. The score is how long you last.
+Tap the button in the top right corner, or press P, to pause and see your numbers and those of every bug met so far. Tap anywhere to continue.
+
+The bugs get more numerous, faster, tougher and stronger until you die. Later ones teleport, launch drones, fire lasers or wear armour, and bosses come in rounds: one, then two, then three, each round a minute after the last boss died. The score is how long you last.
 
 ## Commands
 
