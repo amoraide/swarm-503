@@ -76,13 +76,16 @@ namespace Swarm.Game
                 Fill(new Rect(0f, 0f, Screen.width, Screen.height), veil);
             }
 
-            Label(score, top, 5.5f * unit);
-            Label(frameRate, top + (8f * unit), 3.5f * unit);
             if (world.Phase == RoundPhase.Choosing)
             {
+                // Replaces the clock, because a wide window has no room for both above the cards.
                 DrawChoice(world.Upgrades, unit);
+                return;
             }
-            else if (world.IsOver)
+
+            Label(score, top, 5.5f * unit);
+            Label(frameRate, top + (8f * unit), 3.5f * unit);
+            if (world.IsOver)
             {
                 float middle = Screen.height * 0.35f;
                 Label("Game over", middle, 11f * unit);
