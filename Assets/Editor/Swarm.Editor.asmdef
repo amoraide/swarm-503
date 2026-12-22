@@ -1,0 +1,1 @@
+{"name":"Swarm.Editor","references":["Swarm.Game","Swarm.Simulation"],"includePlatforms":["Editor"],"autoReferenced":true}

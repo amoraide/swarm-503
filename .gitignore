@@ -1,0 +1,17 @@
+# Unity
+/Library/
+/Logs/
+/Temp/
+/UserSettings/
+/Build/
+
+# Generated project files
+/*.csproj
+/*.sln
+/*.slnx
+/.vscode/
+/.idea/
+obj/
+bin/
+
+.DS_Store
