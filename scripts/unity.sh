@@ -17,6 +17,9 @@ case "${1:-}" in
   *) echo "unknown command: $1" >&2; exit 2 ;;
 esac
 code=$?
+# Unity fills in a default PlayStation passcode on every run. It is unused here and looks like a
+# leaked secret, so keep it out of git.
+sed -i '' -E 's/^(  ps4Passcode:).*/\1 /' ProjectSettings/ProjectSettings.asset
 grep -E '^\[(WebBuild|Timing)\]|error CS|Shader error' "$log" | sort -u | head -20
 [ "$1" = test ] && [ -f Logs/tests.xml ] && grep -oE '<test-run [^>]*' Logs/tests.xml | grep -oE ' (total|passed|failed)="[0-9]+"' && grep -oE 'test-case [^>]*result="Failed"' Logs/tests.xml | grep -oE ' name="[^"]*"'
 echo "exit $code"
