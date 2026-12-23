@@ -47,7 +47,7 @@ public class EnemyPowerTests
     {
         World world = WorldWith(EnemyKind.Laser, 6f);
         RunOneShot(world, sidestep: false);
-        Assert.That(world.Health, Is.LessThan(World.MaxHealth));
+        Assert.That(world.Health, Is.LessThan(world.MaxHealth));
     }
 
     [Test]
@@ -55,7 +55,7 @@ public class EnemyPowerTests
     {
         World world = WorldWith(EnemyKind.Laser, 6f);
         RunOneShot(world, sidestep: true);
-        Assert.That(world.Health, Is.EqualTo(World.MaxHealth));
+        Assert.That(world.Health, Is.EqualTo(world.MaxHealth));
     }
 
     [Test]
@@ -64,13 +64,14 @@ public class EnemyPowerTests
         var world = new World(4);
         for (int i = 0; i < Upgrades.KindCount; i++)
         {
-            world.Upgrades.SetLevel((UpgradeKind)i, Upgrades.MaxLevel);
+            world.Upgrades.SetLevel((UpgradeKind)i, WeaponForms.LastBasicLevel);
         }
 
         bool early = false;
         bool late = false;
         while (!world.IsOver && world.Elapsed < 150f)
         {
+            world.Choose(0);
             world.Step(Dt, 1f, 0f);
             for (int i = 0; i < world.Count; i++)
             {
@@ -111,7 +112,7 @@ public class EnemyPowerTests
         }
 
         Step(world, 0f);
-        Assert.That(World.MaxHealth - world.Health, Is.EqualTo(World.HitDamage * factor).Within(0.1f));
+        Assert.That(world.MaxHealth - world.Health, Is.EqualTo(World.HitDamage * factor).Within(0.1f));
     }
 
     [Test]
@@ -120,7 +121,7 @@ public class EnemyPowerTests
         World world = WorldWith(EnemyKind.Fast, 0.5f);
         world.Spawn(EnemyKind.Boss, -0.5f, 0f);
         Step(world, 0f);
-        Assert.That(World.MaxHealth - world.Health, Is.GreaterThan(World.HitDamage * 2.5f));
+        Assert.That(world.MaxHealth - world.Health, Is.GreaterThan(World.HitDamage * 2.5f));
     }
 
     [Test]
@@ -221,9 +222,9 @@ public class EnemyPowerTests
     private static void Step(World world, float moveY)
     {
         world.Choose(0);
-        for (UpgradeKind kind = UpgradeKind.Fireball; kind <= UpgradeKind.Drones; kind++)
+        for (int kind = 0; kind < Upgrades.KindCount; kind++)
         {
-            world.Upgrades.SetLevel(kind, 0);
+            world.Upgrades.SetLevel((UpgradeKind)kind, 0);
         }
 
         world.Step(Dt, 0f, moveY, spawn: false);

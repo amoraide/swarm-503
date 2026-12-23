@@ -10,12 +10,6 @@ namespace Swarm.Game
     /// </summary>
     public sealed class Hud
     {
-        // Indexed by the level owned now, so nothing is built while drawing.
-        private static readonly string[] LevelText =
-        {
-            "New", "Level 1 to 2", "Level 2 to 3", "Level 3 to 4", "Level 4 to 5",
-        };
-
         private readonly StatsPanel stats = new StatsPanel();
         private readonly GUIContent content = new GUIContent();
         private Palette palette;
@@ -24,6 +18,11 @@ namespace Swarm.Game
         private string score = string.Empty;
         private string result = string.Empty;
         private string frameRate = string.Empty;
+        // The text of the cards, built once for each choice.
+        private readonly string[] cardProgress = new string[Upgrades.MaxOffers];
+        private string cardTitle = string.Empty;
+        private Upgrades shownUpgrades;
+        private int shownChoice;
         private int shownSecond = -1;
         private int shownBest = -1;
         private int frames;
@@ -136,7 +135,8 @@ namespace Swarm.Game
             CardLayout layout = CardLayout.Fit(region, textScale);
             float unit = layout.Unit;
             float text = unit * layout.Scale;
-            Label("Pick a power-up", layout.Title.x, layout.Title.y, layout.Title.width, 7.5f * text);
+            BuildCards(upgrades);
+            Label(cardTitle, layout.Title.x, layout.Title.y, layout.Title.width, 7.5f * text);
             for (int i = 0; i < upgrades.OfferCount; i++)
             {
                 UpgradeKind kind = upgrades.Offer(i);
@@ -145,12 +145,33 @@ namespace Swarm.Game
                 Fill(new Rect(card.x, card.y, 1.2f * unit, card.height), palette.Accent);
                 float left = card.x + (2f * unit);
                 float width = card.width - (4f * unit);
-                Label(UpgradeCards.Name(kind), left, card.y + (1.5f * text), width, 6.5f * text);
-                Label(UpgradeCards.Description(kind), left, card.y + (9.5f * text), width, 4f * text);
+                WeaponForm form = upgrades.IsEvolving ? upgrades.OfferedForm(i) : FormOf(upgrades, kind);
+                Label(UpgradeCards.Name(kind, form), left, card.y + (1.5f * text), width, 6.5f * text);
+                Label(UpgradeCards.Description(kind, form), left, card.y + (9.5f * text), width, 4f * text);
 
                 // Side by side, a description may need two lines.
                 float level = layout.SideBySide ? 20.5f : 15f;
-                Label(LevelText[upgrades.LevelOf(kind)], left, card.y + (level * text), width, 3.6f * text);
+                Label(cardProgress[i], left, card.y + (level * text), width, 3.6f * text);
+            }
+        }
+
+        private static WeaponForm FormOf(Upgrades upgrades, UpgradeKind kind) =>
+            Upgrades.IsWeapon(kind) ? upgrades.FormOf(kind) : WeaponForm.Basic;
+
+        // A new round starts counting choices again, so check the round too.
+        private void BuildCards(Upgrades upgrades)
+        {
+            if (upgrades == shownUpgrades && upgrades.ChoicesDealt == shownChoice)
+            {
+                return;
+            }
+
+            shownUpgrades = upgrades;
+            shownChoice = upgrades.ChoicesDealt;
+            cardTitle = UpgradeCards.Title(upgrades);
+            for (int i = 0; i < upgrades.OfferCount; i++)
+            {
+                cardProgress[i] = UpgradeCards.Progress(upgrades, i);
             }
         }
 

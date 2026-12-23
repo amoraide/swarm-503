@@ -22,6 +22,15 @@ namespace Swarm.Simulation
         /// <summary>Slow until its armour breaks, then fast and dangerous.</summary>
         Armoured,
 
+        /// <summary>Runs up to the player, stops, and explodes a moment later.</summary>
+        Exploder,
+
+        /// <summary>Circles the player and drops mines.</summary>
+        Miner,
+
+        /// <summary>Keeps far away and fires slow, heavy shots.</summary>
+        Cannon,
+
         /// <summary>One comes after a minute. Each later boss round has one more, a minute after the last boss dies.</summary>
         Boss,
     }
@@ -29,10 +38,10 @@ namespace Swarm.Simulation
     /// <summary>Balance numbers for each enemy kind.</summary>
     public static class EnemyStats
     {
-        private static readonly float[] Speeds = { 3.4f, 1.7f, 2.1f, 1.8f, 1.6f, 1.9f, 3.4f, 1.6f, 3.5f };
-        private static readonly float[] Radii = { 0.30f, 0.55f, 0.40f, 0.36f, 0.58f, 0.42f, 0.20f, 0.52f, 1.10f };
-        private static readonly float[] Healths = { 10f, 40f, 22f, 18f, 60f, 30f, 5f, 90f, 350f };
-        private static readonly int[] Points = { 1, 3, 2, 3, 6, 5, 0, 8, 40 };
+        private static readonly float[] Speeds = { 3.4f, 1.7f, 2.1f, 1.8f, 1.6f, 1.9f, 3.4f, 1.6f, 3.0f, 2.8f, 1.7f, 3.5f };
+        private static readonly float[] Radii = { 0.30f, 0.55f, 0.40f, 0.36f, 0.58f, 0.42f, 0.20f, 0.52f, 0.38f, 0.40f, 0.55f, 1.10f };
+        private static readonly float[] Healths = { 10f, 40f, 22f, 18f, 60f, 30f, 5f, 90f, 20f, 35f, 55f, 350f };
+        private static readonly int[] Points = { 1, 3, 2, 3, 6, 5, 0, 8, 4, 5, 6, 40 };
 
         /// <summary>World units per second.</summary>
         public static float Speed(EnemyKind kind) => Speeds[(int)kind];

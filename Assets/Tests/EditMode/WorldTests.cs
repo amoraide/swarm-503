@@ -65,7 +65,7 @@ public class WorldTests
         World w = Unarmed();
         for (int i = 0; i < 5; i++) w.Spawn(EnemyKind.Fast, 0.1f * i, 0);
         w.Step(Dt, 0, 0, spawn: false);
-        Assert.That(w.Health, Is.EqualTo(World.MaxHealth - World.HitDamage).Within(0.01f));
+        Assert.That(w.Health, Is.EqualTo(World.StartingHealth - World.HitDamage).Within(0.01f));
         for (int i = 0; i < 60 * 8; i++) w.Step(Dt, 0, 0, spawn: false);
         Assert.That(w.Phase, Is.EqualTo(RoundPhase.Dead));
     }

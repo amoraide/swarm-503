@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using DesignSystem;
 using Swarm.Game;
+using Swarm.Simulation;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
@@ -37,6 +38,19 @@ namespace Swarm.Editor
                 {
                     RenderPreview(Look.With(theme, color), $"preview-{theme}-{color}.png".ToLowerInvariant());
                 }
+            }
+        });
+
+        /// <summary>Renders weapon forms at each tier and the special bugs, to check how they look.</summary>
+        public static void PreviewForms() => RunAndExit(() =>
+        {
+            Look light = Look.With(ThemeChoice.Light, ColorChoice.Magenta);
+            Look dark = Look.With(ThemeChoice.Dark, ColorChoice.Magenta);
+            for (int pick = 0; pick < Upgrades.MaxOffers; pick++)
+            {
+                RenderForms(light, pick, level: 6, $"forms-{pick}-tier2.png");
+                RenderForms(light, pick, level: 10, $"forms-{pick}-tier3.png");
+                RenderForms(dark, pick, level: 14, $"forms-{pick}-tier4.png");
             }
         });
 
@@ -118,6 +132,54 @@ namespace Swarm.Editor
             runner.Advance(4f, new Vector2(0.4f, 0.2f));
             runner.Draw();
 
+            SaveView(camera, width, height, fileName);
+        }
+
+        // Every weapon takes the form with this number, or its last one.
+        private static void RenderForms(Look look, int pick, int level, string fileName)
+        {
+            const int size = 900;
+            const float halfView = 7f;
+            EditorSceneManager.OpenScene(ScenePath);
+            var runner = UnityEngine.Object.FindAnyObjectByType<GameRunner>();
+            var camera = UnityEngine.Object.FindAnyObjectByType<Camera>();
+            var world = new World((uint)pick + 3);
+            for (int weapon = 0; weapon < Upgrades.WeaponCount; weapon++)
+            {
+                ReadOnlySpan<WeaponForm> forms = WeaponForms.For((UpgradeKind)weapon);
+                world.Upgrades.SetForm((UpgradeKind)weapon, forms[Math.Min(pick, forms.Length - 1)], level);
+            }
+
+            for (EnemyKind kind = EnemyKind.Fast; kind < EnemyKind.Boss; kind++)
+            {
+                float angle = (int)kind * 2f * Mathf.PI / (int)EnemyKind.Boss;
+                world.Spawn(kind, 5.5f * Mathf.Cos(angle), 5.5f * Mathf.Sin(angle));
+                world.EnemyHealth[(int)kind] = world.EnemyMaxHealth[(int)kind] = 1e6f;
+            }
+
+            for (int step = 0; step < 290; step++)
+            {
+                world.Step(1f / 60f, 0f, 0f, spawn: false);
+            }
+
+            // Stop while a lightning shows, because it is only drawn for a moment.
+            for (int step = 0; step < 60 && world.Arsenal.LightningSecondsLeft <= 0f; step++)
+            {
+                world.Step(1f / 60f, 0f, 0f, spawn: false);
+            }
+
+            var palette = new Palette(look);
+            var renderer = new WorldRenderer();
+            renderer.Apply(palette, look.LessMotion);
+            runner.GetComponent<MeshFilter>().sharedMesh = renderer.Mesh;
+            renderer.Draw(world, 1f, new Vector2(halfView, halfView), null);
+            camera.backgroundColor = palette.Paper;
+            camera.orthographicSize = halfView;
+            SaveView(camera, size, size, fileName);
+        }
+
+        private static void SaveView(Camera camera, int width, int height, string fileName)
+        {
             var target = new RenderTexture(width, height, 24) { antiAliasing = 4 };
             camera.targetTexture = target;
             camera.Render();

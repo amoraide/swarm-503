@@ -15,10 +15,17 @@ namespace Swarm.Game
         private const float EdgeMargin = 1.7f;
 
         private readonly ShapeBatch batch = new ShapeBatch();
+        // Evolved weapons have their own shapes. From these tiers on they also glow and burn.
+        private const int GlowTier = 3;
+        private const int FlameTier = 4;
+
         private Palette palette;
         private bool lessMotion;
 
         public Mesh Mesh => batch.Mesh;
+
+        // The hot middle of a strong weapon: still the accent colour, but much lighter.
+        private Color32 Hot => Color32.Lerp(palette.Accent, new Color32(255, 255, 255, 255), 0.65f);
 
         /// <summary>Changes the colours. Call it before drawing.</summary>
         /// <param name="newLessMotion">Leaves out flashes and growing shapes. The rules stay the same.</param>
@@ -38,7 +45,8 @@ namespace Swarm.Game
                 Mathf.Lerp(world.PreviousPlayerY, world.PlayerY, blend));
             batch.Begin();
             DrawGrid(player, halfView);
-            DrawBlast(world.Arsenal);
+            DrawBlast(world);
+            DrawMines(world.Hazards, player);
             for (int i = 0; i < world.Count; i++)
             {
                 DrawEnemy(world, i, blend, player, halfView);
@@ -46,7 +54,8 @@ namespace Swarm.Game
 
             DrawBoss(world, blend, player);
             DrawWeapons(world);
-            DrawServer(world.Health / World.MaxHealth, world.IsHurt);
+            DrawShots(world.Hazards, player);
+            DrawServer(world.Health / world.MaxHealth, world.IsHurt);
             if (input != null && input.IsPressed)
             {
                 DrawJoystick(input, halfView);
@@ -72,29 +81,55 @@ namespace Swarm.Game
             }
         }
 
-        private void DrawBlast(Arsenal arsenal)
+        private void DrawBlast(World world)
         {
+            Arsenal arsenal = world.Arsenal;
             float radius = arsenal.BlastRadius;
-            if (radius > 0f && lessMotion)
+            if (radius <= 0f)
+            {
+                return;
+            }
+
+            float reach = arsenal.BlastReach;
+            int tier = world.Upgrades.TierOf(UpgradeKind.Blast);
+            if (lessMotion)
             {
                 // One steady ring where the wave will end.
-                AddRing(arsenal.BlastReach, 0.05f, WithAlpha(palette.Accent, 140));
+                AddRing(reach, 0.03f + (0.02f * tier), WithAlpha(palette.Accent, 140));
+                return;
             }
-            else if (radius > 0f)
+
+            byte alpha = (byte)Mathf.Lerp(140f, 40f, radius / reach);
+            batch.AddPolygon(Vector2.zero, radius, 40, 0f, WithAlpha(palette.Accent, alpha));
+            if (tier > 1)
             {
-                byte alpha = (byte)Mathf.Lerp(140f, 40f, radius / arsenal.BlastReach);
-                batch.AddPolygon(Vector2.zero, radius, 40, 0f, WithAlpha(palette.Accent, alpha));
+                AddRing(radius, 0.04f * tier, palette.Accent);
+            }
+
+            if (tier >= GlowTier)
+            {
+                AddRing(radius * 0.8f, 0.04f * tier, WithAlpha(Hot, alpha));
+            }
+
+            if (tier >= FlameTier)
+            {
+                for (int i = 0; i < 20; i++)
+                {
+                    float angle = i * 2f * Mathf.PI / 20f;
+                    batch.AddPolygon(Direction(angle) * radius, 0.35f, 3, angle, palette.Accent);
+                }
             }
         }
 
-        private void AddRing(float radius, float halfWidth, Color32 color)
+        private void AddRing(float radius, float halfWidth, Color32 color) => AddRing(Vector2.zero, radius, halfWidth, color);
+
+        private void AddRing(Vector2 centre, float radius, float halfWidth, Color32 color)
         {
             const int sides = 40;
-            var from = new Vector2(radius, 0f);
+            Vector2 from = centre + new Vector2(radius, 0f);
             for (int i = 1; i <= sides; i++)
             {
-                float angle = i * 2f * Mathf.PI / sides;
-                var to = new Vector2(Mathf.Cos(angle) * radius, Mathf.Sin(angle) * radius);
+                Vector2 to = centre + (Direction(i * 2f * Mathf.PI / sides) * radius);
                 batch.AddLine(from, to, halfWidth, color);
                 from = to;
             }
@@ -103,40 +138,246 @@ namespace Swarm.Game
         // Everything that belongs to the player has the accent colour, and no bug does.
         private void DrawWeapons(World world)
         {
-            Arsenal arsenal = world.Arsenal;
             var player = new Vector2(world.PlayerX, world.PlayerY);
-            for (int i = 0; i < arsenal.SwordCount; i++)
+            DrawSwords(world);
+            DrawFireballs(world, player);
+            DrawDrones(world, player);
+            DrawLightning(world, player);
+        }
+
+        private void DrawSwords(World world)
+        {
+            Arsenal arsenal = world.Arsenal;
+            int count = arsenal.SwordCount;
+            if (count == 0)
             {
-                float angle = arsenal.SwordAngle + (i * 2f * Mathf.PI / arsenal.SwordCount);
-                var along = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
-                batch.AddLine(along * Arsenal.SwordInner, along * arsenal.SwordReach, Arsenal.SwordHalfWidth, palette.Accent);
-                batch.AddPolygon(along * arsenal.SwordReach, Arsenal.SwordHalfWidth * 2f, 3, angle, palette.Accent);
+                return;
             }
 
+            WeaponForm form = world.Upgrades.FormOf(UpgradeKind.Sword);
+            int tier = world.Upgrades.TierOf(UpgradeKind.Sword);
+            float halfWidth = arsenal.StatsOf(UpgradeKind.Sword).Size;
+            float reach = arsenal.SwordReach;
+            for (int i = 0; i < count; i++)
+            {
+                float angle = arsenal.SwordAngle + (i * 2f * Mathf.PI / count);
+                Vector2 along = Direction(angle);
+                if (tier >= GlowTier)
+                {
+                    batch.AddLine(along * Arsenal.SwordInner, along * (reach + 0.15f), halfWidth * 2.2f, WithAlpha(palette.Accent, 70));
+                }
+
+                if (tier >= FlameTier)
+                {
+                    AddFlames(along, reach, halfWidth, world.Elapsed + i);
+                }
+
+                DrawBlade(form, along, angle, reach, halfWidth);
+                if (tier >= GlowTier)
+                {
+                    batch.AddLine(along * (Arsenal.SwordInner + 0.2f), along * (reach - 0.1f), halfWidth * 0.35f, Hot);
+                }
+            }
+        }
+
+        private void DrawBlade(WeaponForm form, Vector2 along, float angle, float reach, float halfWidth)
+        {
+            Vector2 side = Vector2.Perpendicular(along);
+            switch (form)
+            {
+                case WeaponForm.Greatsword:
+                    // A cross guard and a broad blade.
+                    batch.AddLine(along * Arsenal.SwordInner, along * (reach - 0.2f), halfWidth, palette.Accent);
+                    batch.AddPolygon(along * (reach - 0.2f), halfWidth * 1.15f, 3, angle, palette.Accent);
+                    batch.AddLine((along * 0.85f) - (side * 0.5f), (along * 0.85f) + (side * 0.5f), 0.08f, palette.Accent);
+                    break;
+                case WeaponForm.Polearm:
+                    // A thin shaft with a large head.
+                    batch.AddLine(along * Arsenal.SwordInner, along * (reach - 0.5f), halfWidth * 0.5f, palette.Accent);
+                    batch.AddPolygon(along * (reach - 0.4f), 0.42f, 3, angle, palette.Accent);
+                    batch.AddLine((along * (reach - 0.75f)) - (side * 0.32f), (along * (reach - 0.75f)) + (side * 0.32f), 0.07f, palette.Accent);
+                    break;
+                case WeaponForm.Dagger:
+                    // Two faint copies behind it show the speed.
+                    if (!lessMotion)
+                    {
+                        for (int i = 1; i <= 2; i++)
+                        {
+                            Vector2 behind = Direction(angle - (i * 0.28f));
+                            batch.AddLine(behind * Arsenal.SwordInner, behind * reach, halfWidth, WithAlpha(palette.Accent, (byte)(110 / i)));
+                        }
+                    }
+
+                    batch.AddLine(along * Arsenal.SwordInner, along * (reach - 0.15f), halfWidth, palette.Accent);
+                    batch.AddPolygon(along * (reach - 0.15f), halfWidth * 1.6f, 3, angle, palette.Accent);
+                    break;
+                default:
+                    batch.AddLine(along * Arsenal.SwordInner, along * reach, halfWidth, palette.Accent);
+                    batch.AddPolygon(along * reach, halfWidth * 2f, 3, angle, palette.Accent);
+                    break;
+            }
+        }
+
+        // Small triangles that lick away from the blade. They stand still with less motion.
+        private void AddFlames(Vector2 along, float reach, float halfWidth, float seconds)
+        {
+            Vector2 side = Vector2.Perpendicular(along);
+            const int flames = 5;
+            for (int i = 0; i < flames; i++)
+            {
+                float flicker = lessMotion ? 0.5f : 0.5f + (0.5f * Mathf.Sin((seconds * 13f) + (i * 2.1f)));
+                float distance = Mathf.Lerp(Arsenal.SwordInner + 0.3f, reach, i / (float)(flames - 1));
+                Vector2 root = (along * distance) - (side * (halfWidth + 0.1f + (0.15f * flicker)));
+                Color32 color = i % 2 == 0 ? palette.Accent : Hot;
+                batch.AddPolygon(root, 0.14f + (0.12f * flicker), 3, Mathf.Atan2(-side.y, -side.x), WithAlpha(color, 200));
+            }
+        }
+
+        private void DrawFireballs(World world, Vector2 player)
+        {
+            Arsenal arsenal = world.Arsenal;
+            int tier = world.Upgrades.TierOf(UpgradeKind.Fireball);
+            float radius = arsenal.StatsOf(UpgradeKind.Fireball).Size;
+            float halo = 1.6f + (0.2f * tier);
             for (int i = 0; i < arsenal.ShotCount; i++)
             {
                 Vector2 shot = new Vector2(arsenal.ShotX[i], arsenal.ShotY[i]) - player;
-                batch.AddPolygon(shot, Arsenal.ShotRadius * 1.8f, 10, 0f, WithAlpha(palette.Accent, 90));
-                batch.AddPolygon(shot, Arsenal.ShotRadius, 10, 0f, palette.Accent);
+                if (tier >= FlameTier)
+                {
+                    // A tail, away from the player.
+                    float away = Mathf.Atan2(-shot.y, -shot.x);
+                    batch.AddPolygon(shot + (Direction(away) * radius * 1.6f), radius * 1.6f, 3, away, WithAlpha(palette.Accent, 150));
+                }
+
+                batch.AddPolygon(shot, radius * halo, 10, 0f, WithAlpha(palette.Accent, 90));
+                batch.AddPolygon(shot, radius, 10, 0f, palette.Accent);
+                if (tier >= GlowTier)
+                {
+                    batch.AddPolygon(shot, radius * 0.55f, 8, 0f, Hot);
+                }
             }
 
+            float splash = arsenal.StatsOf(UpgradeKind.Fireball).Splash;
+            for (int i = 0; i < Arsenal.MaxBursts; i++)
+            {
+                float left = arsenal.BurstSecondsLeft[i] / Arsenal.BurstShowSeconds;
+                if (left > 0f)
+                {
+                    Vector2 burst = new Vector2(arsenal.BurstX[i], arsenal.BurstY[i]) - player;
+                    DrawExplosion(burst, splash, left, palette.Accent);
+                }
+            }
+        }
+
+        /// <param name="left">Share of the time that it still shows, from 1 down to 0.</param>
+        private void DrawExplosion(Vector2 centre, float radius, float left, Color32 color)
+        {
+            if (lessMotion)
+            {
+                AddRing(centre, radius, 0.05f, WithAlpha(color, 140));
+                return;
+            }
+
+            batch.AddPolygon(centre, radius * (1f - (0.4f * left)), 20, 0f, WithAlpha(color, (byte)(130f * left)));
+            AddRing(centre, radius, 0.05f, WithAlpha(color, (byte)(220f * left)));
+        }
+
+        private void DrawDrones(World world, Vector2 player)
+        {
+            Arsenal arsenal = world.Arsenal;
+            WeaponForm form = world.Upgrades.FormOf(UpgradeKind.Drones);
+            int tier = world.Upgrades.TierOf(UpgradeKind.Drones);
+            float radius = arsenal.StatsOf(UpgradeKind.Drones).Size;
             for (int i = 0; i < arsenal.DroneCount; i++)
             {
                 Vector2 drone = new Vector2(arsenal.DroneX[i], arsenal.DroneY[i]) - player;
-                batch.AddRectangle(drone, Arsenal.DroneRadius * 1.6f, 0.05f, palette.Accent);
-                batch.AddPolygon(drone, Arsenal.DroneRadius, 8, 0f, palette.Accent);
-                batch.AddRectangle(drone, 0.06f, 0.06f, palette.Paper);
+                if (tier >= GlowTier)
+                {
+                    batch.AddPolygon(drone, radius * 1.9f, 12, 0f, WithAlpha(palette.Accent, 70));
+                }
+
+                if (tier >= FlameTier)
+                {
+                    float flicker = lessMotion ? 0.5f : 0.5f + (0.5f * Mathf.Sin((world.Elapsed * 17f) + i));
+                    batch.AddPolygon(drone - new Vector2(0f, radius * 1.2f), radius * (0.6f + (0.4f * flicker)), 3, -Mathf.PI / 2f, Hot);
+                }
+
+                batch.AddRectangle(drone, radius * 1.6f, radius * 0.23f, palette.Accent);
+                if (form == WeaponForm.Gunships)
+                {
+                    // A second pair of wings.
+                    batch.AddRectangle(drone, radius * 0.23f, radius * 1.4f, palette.Accent);
+                }
+
+                batch.AddPolygon(drone, radius, form == WeaponForm.Gunships ? 6 : 8, 0f, palette.Accent);
+                batch.AddRectangle(drone, radius * 0.27f, radius * 0.27f, tier >= GlowTier ? Hot : palette.Paper);
+            }
+        }
+
+        private void DrawLightning(World world, Vector2 player)
+        {
+            Arsenal arsenal = world.Arsenal;
+            if (arsenal.LightningSecondsLeft <= 0f)
+            {
+                return;
             }
 
-            if (arsenal.LightningSecondsLeft > 0f)
+            int tier = world.Upgrades.TierOf(UpgradeKind.Lightning);
+            float halfWidth = arsenal.LightningJumps ? 0.03f + (0.02f * tier) : 0.06f + (0.03f * tier);
+            Color32 color = lessMotion ? WithAlpha(palette.Accent, 140) : palette.Accent;
+            for (int i = 1; i < arsenal.LightningPoints; i++)
             {
-                Color32 color = lessMotion ? WithAlpha(palette.Accent, 140) : palette.Accent;
-                for (int i = 1; i < arsenal.LightningPoints; i++)
+                int start = arsenal.LightningJumps ? i - 1 : 0;
+                Vector2 from = new Vector2(arsenal.LightningX[start], arsenal.LightningY[start]) - player;
+                Vector2 to = new Vector2(arsenal.LightningX[i], arsenal.LightningY[i]) - player;
+                if (tier >= GlowTier)
                 {
-                    var from = new Vector2(arsenal.LightningX[i - 1], arsenal.LightningY[i - 1]);
-                    var to = new Vector2(arsenal.LightningX[i], arsenal.LightningY[i]);
-                    batch.AddLine(from - player, to - player, 0.06f, color);
+                    batch.AddLine(from, to, halfWidth * 2.5f, WithAlpha(palette.Accent, 70));
                 }
+
+                batch.AddLine(from, to, halfWidth, color);
+                if (tier >= GlowTier && !lessMotion)
+                {
+                    batch.AddLine(from, to, halfWidth * 0.4f, Hot);
+                }
+
+                if (tier >= FlameTier)
+                {
+                    batch.AddPolygon(to, 0.35f, 4, i, WithAlpha(palette.Accent, 150));
+                }
+            }
+        }
+
+        // Mines have spikes and shots have a dark ring, so neither looks like a bug or a weapon.
+        private void DrawMines(EnemyHazards hazards, Vector2 player)
+        {
+            for (int i = 0; i < hazards.MineCount; i++)
+            {
+                Vector2 mine = new Vector2(hazards.MineX[i], hazards.MineY[i]) - player;
+                Color32 color = hazards.IsArmed(i) ? palette.Special : WithAlpha(palette.Special, 110);
+                batch.AddPolygon(mine, EnemyHazards.MineRadius * 1.35f, 4, 0f, color);
+                batch.AddPolygon(mine, EnemyHazards.MineRadius * 1.35f, 4, Mathf.PI / 4f, color);
+                batch.AddPolygon(mine, EnemyHazards.MineRadius * 0.45f, 8, 0f, hazards.IsArmed(i) ? palette.Ink : palette.Paper);
+            }
+
+            for (int i = 0; i < EnemyHazards.MaxBlasts; i++)
+            {
+                float left = hazards.BlastSecondsLeft[i] / EnemyHazards.BlastShowSeconds;
+                if (left > 0f)
+                {
+                    Vector2 blast = new Vector2(hazards.BlastX[i], hazards.BlastY[i]) - player;
+                    DrawExplosion(blast, EnemyHazards.BlastRadius, left, palette.Special);
+                }
+            }
+        }
+
+        private void DrawShots(EnemyHazards hazards, Vector2 player)
+        {
+            for (int i = 0; i < hazards.ShotCount; i++)
+            {
+                Vector2 shot = new Vector2(hazards.ShotX[i], hazards.ShotY[i]) - player;
+                batch.AddPolygon(shot, EnemyHazards.ShotRadius * 1.15f, 14, 0f, palette.Ink);
+                batch.AddPolygon(shot, EnemyHazards.ShotRadius * 0.8f, 14, 0f, palette.Special);
             }
         }
 
@@ -190,10 +431,38 @@ namespace Swarm.Game
                 case EnemyKind.Armoured:
                     DrawArmoured(position, radius, facing, world.HasArmour(enemy), flash);
                     break;
+                case EnemyKind.Exploder:
+                    DrawExploder(world.Powers.IsFuseLit(enemy), position, radius, facing, flash);
+                    break;
+                case EnemyKind.Miner:
+                    // Wide jaws around a mine.
+                    batch.AddRectangle(position, radius * 1.1f, radius * 0.35f, flash ? palette.Ink : palette.Special);
+                    batch.AddRectangle(position, radius * 0.35f, radius * 1.1f, flash ? palette.Ink : palette.Special);
+                    batch.AddPolygon(position, radius * 0.4f, 4, 0f, palette.Paper);
+                    break;
+                case EnemyKind.Cannon:
+                    batch.AddLine(position, position + (Direction(facing) * radius * 1.6f), radius * 0.35f, palette.Ink);
+                    batch.AddPolygon(position, radius, 10, facing, flash ? palette.Ink : palette.Special);
+                    batch.AddPolygon(position, radius * 0.4f, 10, 0f, palette.Ink);
+                    break;
                 case EnemyKind.Drone:
                     batch.AddPolygon(position, radius * 1.3f, 3, facing, flash ? palette.Ink : palette.Special);
                     break;
             }
+        }
+
+        // With the fuse lit, a ring shows exactly how far the explosion will reach.
+        private void DrawExploder(bool isLit, Vector2 position, float radius, float facing, bool flash)
+        {
+            if (isLit)
+            {
+                batch.AddPolygon(position, EnemyHazards.BlastRadius, 32, 0f, WithAlpha(palette.Special, 50));
+                AddRing(position, EnemyHazards.BlastRadius, 0.05f, palette.Special);
+            }
+
+            batch.AddPolygon(position, radius, 12, 0f, flash ? palette.Ink : palette.Special);
+            batch.AddPolygon(position, radius * 0.6f, 12, 0f, isLit ? palette.Ink : palette.Paper);
+            batch.AddPolygon(position, radius * 0.35f, 3, facing, palette.Special);
         }
 
         // The armour is a thick shell. Without it, the bug is a spiky star.
@@ -286,6 +555,8 @@ namespace Swarm.Game
             batch.AddPolygon((input.Centre - middle) * unitsPerPixel, radius, 32, 0f, WithAlpha(palette.Accent, 40));
             batch.AddPolygon((input.Thumb - middle) * unitsPerPixel, radius * 0.4f, 24, 0f, WithAlpha(palette.Accent, 110));
         }
+
+        private static Vector2 Direction(float angle) => new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
 
         private static Color32 WithAlpha(Color32 color, byte alpha)
         {

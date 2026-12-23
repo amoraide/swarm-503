@@ -18,11 +18,22 @@ namespace Swarm.Simulation
         private const float NestCycleSeconds = 4f;
         private const float GlitchCycleSeconds = 3.5f;
 
+        private const float MinerCycleSeconds = 2.5f;
+        private const float CannonCycleSeconds = 3.2f;
+
+        // An exploder stops this close and gives the player this long to leave.
+        private const float FuseDistance = 1.9f;
+        private const float FuseSeconds = 0.75f;
+
         // Powers only charge this close to the player, so nothing happens out of sight.
         private const float ChargeDistance = 7f;
 
         // Lasers and nests stop here instead of touching the player.
         private const float StandOffDistance = 5f;
+
+        // Cannons stay out of reach of every blade.
+        private const float CannonDistance = 6.2f;
+        private const float MinerDistance = 5f;
 
         // Far enough that a bug never appears on top of the player.
         private const float GlitchDistance = 3f;
@@ -46,6 +57,10 @@ namespace Swarm.Simulation
         public bool IsFiring(int enemy) =>
             world.Kinds[enemy] == EnemyKind.Laser && secondsLeft[enemy] < LaserFireSeconds;
 
+        /// <summary>True while an exploder is about to go off.</summary>
+        public bool IsFuseLit(int enemy) =>
+            world.Kinds[enemy] == EnemyKind.Exploder && secondsLeft[enemy] < FuseSeconds;
+
         /// <summary>Direction of a laser that is aiming or firing. Its length is 1.</summary>
         public void Aim(int enemy, out float x, out float y)
         {
@@ -58,8 +73,14 @@ namespace Swarm.Simulation
         {
             EnemyKind kind = world.Kinds[enemy];
             return IsAiming(enemy)
+                || IsFuseLit(enemy)
+                || (kind == EnemyKind.Cannon && distance < CannonDistance)
                 || ((kind == EnemyKind.Laser || kind == EnemyKind.Nest) && distance < StandOffDistance);
         }
+
+        /// <summary>True when a bug should walk around the player instead of closer.</summary>
+        internal bool Circles(int enemy, float distance) =>
+            world.Kinds[enemy] == EnemyKind.Miner && distance < MinerDistance;
 
         internal void Reset(int enemy) => secondsLeft[enemy] = CycleSeconds(world.Kinds[enemy]);
 
@@ -78,6 +99,12 @@ namespace Swarm.Simulation
             for (int i = 0; i < count; i++)
             {
                 EnemyKind kind = world.Kinds[i];
+                if (kind == EnemyKind.Exploder)
+                {
+                    StepExploder(i, dt);
+                    continue;
+                }
+
                 if (CycleSeconds(kind) <= 0f || (world.DistanceToPlayer(i) > ChargeDistance && !IsAiming(i)))
                 {
                     continue;
@@ -104,6 +131,14 @@ namespace Swarm.Simulation
                 {
                     Teleport(i, ref random);
                 }
+                else if (kind == EnemyKind.Miner)
+                {
+                    world.Hazards.DropMine(world.X[i], world.Y[i]);
+                }
+                else if (kind == EnemyKind.Cannon)
+                {
+                    world.Hazards.Fire(world.X[i], world.Y[i]);
+                }
             }
         }
 
@@ -113,8 +148,27 @@ namespace Swarm.Simulation
             EnemyKind.Laser => LaserCycleSeconds,
             EnemyKind.Nest => NestCycleSeconds,
             EnemyKind.Glitch => GlitchCycleSeconds,
+            EnemyKind.Miner => MinerCycleSeconds,
+            EnemyKind.Cannon => CannonCycleSeconds,
+            EnemyKind.Exploder => FuseSeconds,
             _ => 0f,
         };
+
+        // Once lit, the fuse burns even if the player leaves. Killing the bug first stops it.
+        private void StepExploder(int enemy, float dt)
+        {
+            if (!IsFuseLit(enemy) && world.DistanceToPlayer(enemy) > FuseDistance)
+            {
+                return;
+            }
+
+            secondsLeft[enemy] -= dt;
+            if (secondsLeft[enemy] <= 0f)
+            {
+                world.Hazards.Explode(world.X[enemy], world.Y[enemy]);
+                world.EnemyHealth[enemy] = 0f;
+            }
+        }
 
         private void StepLaser(int enemy, bool wasAiming)
         {

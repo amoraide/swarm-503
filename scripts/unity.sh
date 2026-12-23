@@ -1,5 +1,5 @@
 #!/bin/bash
-# Usage: scripts/unity.sh test | scene | preview | fast | release
+# Usage: scripts/unity.sh test | scene | preview | forms | fast | release
 # Logs go to Logs/. Close the Unity editor first: only one can open the project.
 set -u
 cd "$(dirname "$0")/.."
@@ -12,6 +12,7 @@ case "${1:-}" in
         "$unity" -batchmode -projectPath "$PWD" -runTests -testPlatform EditMode -testResults "$PWD/Logs/tests.xml" -logFile "$log" ;;
   scene) "$unity" -batchmode -projectPath "$PWD" -executeMethod Swarm.Editor.WebBuild.Scene -logFile "$log" ;;
   preview) "$unity" -batchmode -projectPath "$PWD" -executeMethod Swarm.Editor.WebBuild.Preview -logFile "$log" ;;
+  forms) "$unity" -batchmode -projectPath "$PWD" -executeMethod Swarm.Editor.WebBuild.PreviewForms -logFile "$log" ;;
   fast) "$unity" -batchmode -buildTarget webgl -projectPath "$PWD" -executeMethod Swarm.Editor.WebBuild.Fast -logFile "$log" ;;
   release) "$unity" -batchmode -buildTarget webgl -projectPath "$PWD" -executeMethod Swarm.Editor.WebBuild.Release -logFile "$log" ;;
   *) echo "unknown command: $1" >&2; exit 2 ;;
