@@ -36,6 +36,8 @@ jobs:
           mkdir _site
           tar -xzf web.tar.gz -C _site
           test -s _site/index.html
+          test -s _site/design-system.css
+          test -s _site/theme.js
           test -s _site/Build/release.wasm
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:

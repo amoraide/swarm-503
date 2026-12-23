@@ -21,7 +21,7 @@ if [ -n "$(git status --porcelain)" ]; then
 fi
 
 # COPYFILE_DISABLE keeps macOS metadata files out of the archive.
-COPYFILE_DISABLE=1 tar --no-xattrs -czf Build/web.tar.gz -C Build/release index.html Build
+COPYFILE_DISABLE=1 tar --no-xattrs -czf Build/web.tar.gz -C Build/release index.html design-system.css theme.js Build
 gh release create "$tag" Build/web.tar.gz --target "$(git rev-parse HEAD)" --title "$tag" --notes "Web build"
 gh workflow run pages.yml -f tag="$tag"
 echo "started: gh run list --workflow pages.yml"

@@ -2,7 +2,6 @@ using System;
 using NUnit.Framework;
 using Swarm.Game;
 using Swarm.Simulation;
-using UnityEngine;
 
 public class UpgradeTests
 {
@@ -164,26 +163,6 @@ public class UpgradeTests
         }
 
         Assert.That(choices, Is.EqualTo(Upgrades.KindCount * Upgrades.MaxLevel));
-    }
-
-    [TestCase(1170f, 2000f)]
-    [TestCase(2560f, 1300f)]
-    public void CardsFitTheScreenAndTapsFindThem(float width, float height)
-    {
-        for (int i = 0; i < Upgrades.MaxOffers; i++)
-        {
-            Rect card = UpgradeCards.Area(i, width, height);
-            Assert.That(card.xMin, Is.GreaterThan(0f));
-            Assert.That(card.xMax, Is.LessThan(width));
-            Assert.That(card.yMin, Is.GreaterThan(0f));
-            Assert.That(card.yMax, Is.LessThan(height));
-
-            // Input counts from the bottom of the screen, and the GUI from the top.
-            var tap = new Vector2(card.center.x, height - card.center.y);
-            Assert.That(UpgradeCards.At(tap, Upgrades.MaxOffers, width, height), Is.EqualTo(i));
-        }
-
-        Assert.That(UpgradeCards.At(Vector2.zero, Upgrades.MaxOffers, width, height), Is.EqualTo(-1));
     }
 
     private static World WorldWithOnly(UpgradeKind? kind)

@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using DesignSystem;
 using Swarm.Game;
 using UnityEditor;
 using UnityEditor.Build;
@@ -27,11 +28,16 @@ namespace Swarm.Editor
         /// <summary>Recreates the scene and material. Only needed when their setup changes.</summary>
         public static void Scene() => RunAndExit(CreateScene);
 
-        /// <summary>Renders both themes to PNG files without a browser. Text is not included.</summary>
+        /// <summary>Renders every theme and colour to PNG files without a browser. Text is not included.</summary>
         public static void Preview() => RunAndExit(() =>
         {
-            RenderPreview(Palette.Light, "preview-light.png");
-            RenderPreview(Palette.Dark, "preview-dark.png");
+            for (ThemeChoice theme = ThemeChoice.Light; theme <= ThemeChoice.Dark; theme++)
+            {
+                for (ColorChoice color = ColorChoice.Magenta; color <= ColorChoice.Orange; color++)
+                {
+                    RenderPreview(Look.With(theme, color), $"preview-{theme}-{color}.png".ToLowerInvariant());
+                }
+            }
         });
 
         // Batch mode reports success unless told otherwise, so always exit with a real code.
@@ -100,14 +106,14 @@ namespace Swarm.Editor
             EditorSceneManager.SaveScene(scene, ScenePath);
         }
 
-        private static void RenderPreview(Palette palette, string fileName)
+        private static void RenderPreview(Look look, string fileName)
         {
             const int width = 590;
             const int height = 1278;
             EditorSceneManager.OpenScene(ScenePath);
             var runner = UnityEngine.Object.FindAnyObjectByType<GameRunner>();
             var camera = UnityEngine.Object.FindAnyObjectByType<Camera>();
-            runner.Setup(camera, palette, stressCount: 300, seed: 5);
+            runner.Setup(camera, look, stressCount: 300, seed: 5);
             runner.FitView(width, height);
             runner.Advance(4f, new Vector2(0.4f, 0.2f));
             runner.Draw();

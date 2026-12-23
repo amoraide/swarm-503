@@ -15,14 +15,18 @@ namespace Swarm.Game
         private const float EdgeMargin = 1.7f;
 
         private readonly ShapeBatch batch = new ShapeBatch();
-        private readonly Palette palette;
-
-        public WorldRenderer(Palette palette)
-        {
-            this.palette = palette;
-        }
+        private Palette palette;
+        private bool lessMotion;
 
         public Mesh Mesh => batch.Mesh;
+
+        /// <summary>Changes the colours. Call it before drawing.</summary>
+        /// <param name="newLessMotion">Leaves out flashes and growing shapes. The rules stay the same.</param>
+        public void Apply(Palette newPalette, bool newLessMotion)
+        {
+            palette = newPalette;
+            lessMotion = newLessMotion;
+        }
 
         /// <param name="blend">How far to draw between the last two steps, from 0 to 1.</param>
         /// <param name="halfView">Half the size of the visible area, in world units.</param>
@@ -53,26 +57,46 @@ namespace Swarm.Game
 
         private void DrawGrid(Vector2 player, Vector2 halfView)
         {
+            // Lines sliding across the whole screen can make people dizzy, so they fade.
+            Color32 color = lessMotion ? WithAlpha(palette.Grid, 90) : palette.Grid;
             float firstX = Mathf.Ceil((player.x - halfView.x) / GridSpacing) * GridSpacing;
             for (float x = firstX; x < player.x + halfView.x; x += GridSpacing)
             {
-                batch.AddRectangle(new Vector2(x - player.x, 0f), GridHalfWidth, halfView.y, palette.Line);
+                batch.AddRectangle(new Vector2(x - player.x, 0f), GridHalfWidth, halfView.y, color);
             }
 
             float firstY = Mathf.Ceil((player.y - halfView.y) / GridSpacing) * GridSpacing;
             for (float y = firstY; y < player.y + halfView.y; y += GridSpacing)
             {
-                batch.AddRectangle(new Vector2(0f, y - player.y), halfView.x, GridHalfWidth, palette.Line);
+                batch.AddRectangle(new Vector2(0f, y - player.y), halfView.x, GridHalfWidth, color);
             }
         }
 
         private void DrawBlast(Arsenal arsenal)
         {
             float radius = arsenal.BlastRadius;
-            if (radius > 0f)
+            if (radius > 0f && lessMotion)
+            {
+                // One steady ring where the wave will end.
+                AddRing(arsenal.BlastReach, 0.05f, WithAlpha(palette.Accent, 140));
+            }
+            else if (radius > 0f)
             {
                 byte alpha = (byte)Mathf.Lerp(140f, 40f, radius / arsenal.BlastReach);
                 batch.AddPolygon(Vector2.zero, radius, 40, 0f, WithAlpha(palette.Accent, alpha));
+            }
+        }
+
+        private void AddRing(float radius, float halfWidth, Color32 color)
+        {
+            const int sides = 40;
+            var from = new Vector2(radius, 0f);
+            for (int i = 1; i <= sides; i++)
+            {
+                float angle = i * 2f * Mathf.PI / sides;
+                var to = new Vector2(Mathf.Cos(angle) * radius, Mathf.Sin(angle) * radius);
+                batch.AddLine(from, to, halfWidth, color);
+                from = to;
             }
         }
 
@@ -106,11 +130,12 @@ namespace Swarm.Game
 
             if (arsenal.LightningSecondsLeft > 0f)
             {
+                Color32 color = lessMotion ? WithAlpha(palette.Accent, 140) : palette.Accent;
                 for (int i = 1; i < arsenal.LightningPoints; i++)
                 {
                     var from = new Vector2(arsenal.LightningX[i - 1], arsenal.LightningY[i - 1]);
                     var to = new Vector2(arsenal.LightningX[i], arsenal.LightningY[i]);
-                    batch.AddLine(from - player, to - player, 0.06f, palette.Accent);
+                    batch.AddLine(from - player, to - player, 0.06f, color);
                 }
             }
         }
@@ -133,7 +158,7 @@ namespace Swarm.Game
                 DrawLaser(world.Powers, enemy, position);
             }
 
-            bool flash = world.EnemyFlash[enemy] > 0f;
+            bool flash = !lessMotion && world.EnemyFlash[enemy] > 0f;
             float facing = Mathf.Atan2(-position.y, -position.x);
             switch (kind)
             {
@@ -203,7 +228,7 @@ namespace Swarm.Game
                     Mathf.Lerp(world.PreviousY[i], world.Y[i], blend) - player.y);
                 float radius = EnemyStats.Radius(EnemyKind.Boss);
                 float facing = Mathf.Atan2(-position.y, -position.x);
-                Color32 shell = world.EnemyFlash[i] > 0f ? palette.Ink : palette.Tough;
+                Color32 shell = !lessMotion && world.EnemyFlash[i] > 0f ? palette.Ink : palette.Tough;
                 batch.AddPolygon(position, radius * 1.15f, 4, facing, shell);
                 batch.AddPolygon(position, radius * 1.15f, 4, facing + (Mathf.PI / 4f), shell);
                 batch.AddPolygon(position, radius * 0.65f, 8, facing, palette.Paper);
@@ -231,7 +256,14 @@ namespace Swarm.Game
         // The player: a rack with three slots and lights, and a health bar above it.
         private void DrawServer(float health, bool isHurt)
         {
-            batch.AddRectangle(Vector2.zero, 0.42f, 0.55f, isHurt ? palette.Tough : palette.Accent);
+            if (isHurt)
+            {
+                // A frame, because no colour stands out from every accent.
+                batch.AddRectangle(Vector2.zero, 0.62f, 0.75f, palette.Ink);
+                batch.AddRectangle(Vector2.zero, 0.52f, 0.65f, palette.Paper);
+            }
+
+            batch.AddRectangle(Vector2.zero, 0.42f, 0.55f, palette.Accent);
             for (int slot = -1; slot <= 1; slot++)
             {
                 float y = slot * 0.32f;
@@ -239,9 +271,10 @@ namespace Swarm.Game
                 batch.AddRectangle(new Vector2(0.28f, y), 0.05f, 0.05f, palette.Paper);
             }
 
-            const float barY = 0.85f;
+            const float barY = 0.95f;
             float filled = HealthHalfWidth * health;
-            batch.AddRectangle(new Vector2(0f, barY), HealthHalfWidth, HealthHalfHeight, palette.Line);
+            batch.AddRectangle(new Vector2(0f, barY), HealthHalfWidth + 0.04f, HealthHalfHeight + 0.04f, palette.Ink);
+            batch.AddRectangle(new Vector2(0f, barY), HealthHalfWidth, HealthHalfHeight, palette.Paper);
             batch.AddRectangle(new Vector2(filled - HealthHalfWidth, barY), filled, HealthHalfHeight, palette.Accent);
         }
 

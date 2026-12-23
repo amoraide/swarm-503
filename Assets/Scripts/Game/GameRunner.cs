@@ -35,18 +35,21 @@ namespace Swarm.Game
         private bool roundRecorded;
         private float secondsStopped;
         private bool isPaused;
+        private int lookCode;
+        private Look look;
+        private bool settingsOffered;
 
         /// <summary>Prepares a round. Also used by the editor to render previews.</summary>
-        public void Setup(Camera camera, Palette palette, int stressCount, uint seed)
+        public void Setup(Camera camera, Look look, int stressCount, uint seed)
         {
             view = camera;
-            view.backgroundColor = palette.Paper;
             this.stressCount = stressCount;
             input = new PlayerInput();
-            worldRenderer = new WorldRenderer(palette);
-            hud = new Hud(palette);
+            worldRenderer = new WorldRenderer();
+            hud = new Hud();
             bestSeconds = PlayerPrefs.GetInt(BestKey, 0);
             GetComponent<MeshFilter>().sharedMesh = worldRenderer.Mesh;
+            Apply(look);
             StartRound(seed);
         }
 
@@ -88,16 +91,25 @@ namespace Swarm.Game
 
         private void Awake()
         {
-            Palette palette = BrowserPage.PrefersDark ? Palette.Dark : Palette.Light;
-            Setup(view, palette, BrowserPage.StressCount(), NewSeed());
+            lookCode = BrowserPage.LookCode;
+            Setup(view, Look.FromPage(lookCode), BrowserPage.StressCount(), NewSeed());
         }
 
         private void Update()
         {
             input.Read();
+
+            // The tap that closes Settings also reaches the game, sometimes only after it closed.
+            bool inSettings = look.SettingsOpen;
+            UpdateLook();
+            inSettings |= look.SettingsOpen;
             bool wasPaused = isPaused;
-            UpdatePause();
-            if (isPaused || wasPaused || world.Phase == RoundPhase.Playing)
+            if (!inSettings)
+            {
+                UpdatePause();
+            }
+
+            if (inSettings || isPaused || wasPaused || world.Phase == RoundPhase.Playing)
             {
                 // The tap that closes the pause screen must not also pick a card.
                 secondsStopped = 0f;
@@ -122,11 +134,41 @@ namespace Swarm.Game
                 RecordRound();
             }
 
+            OfferSettings(isPaused || world.IsOver);
             Draw();
             hud.Update(world, bestSeconds, Time.unscaledDeltaTime);
         }
 
         private void OnGUI() => hud.Draw(world, isPaused);
+
+        // Settings can change at any time: in the panel, in another tab or on the device.
+        private void UpdateLook()
+        {
+            int code = BrowserPage.LookCode;
+            if (code != lookCode)
+            {
+                lookCode = code;
+                Apply(Look.FromPage(code));
+            }
+        }
+
+        private void Apply(Look newLook)
+        {
+            look = newLook;
+            var palette = new Palette(look);
+            view.backgroundColor = palette.Paper;
+            worldRenderer.Apply(palette, look.LessMotion);
+            hud.Apply(palette, look.TextScale);
+        }
+
+        private void OfferSettings(bool offered)
+        {
+            if (offered != settingsOffered)
+            {
+                settingsOffered = offered;
+                BrowserPage.OfferSettings(offered);
+            }
+        }
 
         private void StartRound(uint seed)
         {
@@ -144,9 +186,7 @@ namespace Swarm.Game
                 return;
             }
 
-            // Input counts from the bottom of the screen, and the GUI from the top.
-            var tap = new Vector2(input.TapPosition.x, Screen.height - input.TapPosition.y);
-            bool onButton = input.Tapped && StatsLayout.Button(StatsLayout.SafeRegion()).Contains(tap);
+            bool onButton = input.Tapped && StatsLayout.ButtonTarget(StatsLayout.SafeRegion()).Contains(TapPoint());
             if (!world.IsOver && (onButton || PlayerInput.PauseKey))
             {
                 isPaused = true;
@@ -154,13 +194,16 @@ namespace Swarm.Game
             }
         }
 
+        // Input counts from the bottom of the screen, and the GUI from the top.
+        private Vector2 TapPoint() => new Vector2(input.TapPosition.x, Screen.height - input.TapPosition.y);
+
         // Needs a new tap, because the thumb is usually already down when a round stops.
         private void HandleStopped()
         {
             if (world.Phase == RoundPhase.Choosing)
             {
                 world.Choose(input.Tapped
-                    ? UpgradeCards.At(input.TapPosition, world.Upgrades.OfferCount, Screen.width, Screen.height)
+                    ? CardLayout.Fit(StatsLayout.SafeRegion(), look.TextScale).At(TapPoint(), world.Upgrades.OfferCount)
                     : PlayerInput.NumberKey());
             }
             else if (input.Tapped)
