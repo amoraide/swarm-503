@@ -89,15 +89,15 @@ namespace Swarm.Game
             }
 
             Rect region = StatsLayout.SafeRegion();
-            if (!world.IsOver)
-            {
-                DrawPauseButton(StatsLayout.Button(region));
-            }
-
             if (isPaused)
             {
                 stats.Draw(region);
                 return;
+            }
+
+            if (!world.IsOver)
+            {
+                DrawPauseButton(StatsLayout.Button(region, Screen.width, BrowserPage.PixelRatio, textScale));
             }
 
             if (world.Phase == RoundPhase.Choosing)
@@ -107,8 +107,7 @@ namespace Swarm.Game
                 return;
             }
 
-            // Below the Settings button, which is there when the round is over.
-            float top = region.y + ((world.IsOver ? 20f : 3f) * unit);
+            float top = region.y + (3f * unit);
             top = Label(score, region.x, top, region.width, 5.5f * text);
             Label(frameRate, region.x, top + unit, region.width, 3.5f * text);
             if (world.IsOver)
@@ -122,13 +121,14 @@ namespace Swarm.Game
             }
         }
 
-        // Two bars, drawn as rectangles so that no icon has to be downloaded.
+        // Looks like the Settings button of the page. The two bars are drawn as rectangles, so that
+        // no icon has to be downloaded.
         private void DrawPauseButton(Rect button)
         {
-            float unit = button.width / 10f;
-            Box(button, 0.4f * unit);
-            Fill(new Rect(button.x + (3f * unit), button.y + (2.5f * unit), 1.4f * unit, 5f * unit), palette.Ink);
-            Fill(new Rect(button.x + (5.6f * unit), button.y + (2.5f * unit), 1.4f * unit, 5f * unit), palette.Ink);
+            float pixel = button.width / 44f;
+            Box(button, pixel, 6.4f * pixel);
+            Fill(new Rect(button.x + (16f * pixel), button.y + (15f * pixel), 4f * pixel, 14f * pixel), palette.Ink, pixel);
+            Fill(new Rect(button.x + (24f * pixel), button.y + (15f * pixel), 4f * pixel, 14f * pixel), palette.Ink, pixel);
         }
 
         private void DrawChoice(Upgrades upgrades, Rect region)
@@ -154,14 +154,15 @@ namespace Swarm.Game
             }
         }
 
-        private void Box(Rect area, float border)
+        private void Box(Rect area, float border, float radius = 0f)
         {
-            Fill(area, palette.Border);
-            Fill(new Rect(area.x + border, area.y + border, area.width - (2f * border), area.height - (2f * border)), palette.Surface);
+            Fill(area, palette.Border, radius);
+            var inside = new Rect(area.x + border, area.y + border, area.width - (2f * border), area.height - (2f * border));
+            Fill(inside, palette.Surface, Mathf.Max(0f, radius - border));
         }
 
-        private static void Fill(Rect area, Color color) =>
-            GUI.DrawTexture(area, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, color, 0f, 0f);
+        private static void Fill(Rect area, Color color, float radius = 0f) =>
+            GUI.DrawTexture(area, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, color, 0f, radius);
 
         private static string Clock(int seconds) => $"{seconds / 60}:{seconds % 60:00}";
 
