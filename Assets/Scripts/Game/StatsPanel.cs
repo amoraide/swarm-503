@@ -11,7 +11,7 @@ namespace Swarm.Game
     /// </summary>
     public sealed class StatsPanel
     {
-        private const float RowHeight = 5.2f;
+        private const float RowHeight = 4.6f;
         private const float TextSize = 4f;
         private const float HeadingSize = 4.8f;
 
@@ -22,7 +22,7 @@ namespace Swarm.Game
         // Indexed by EnemyKind.
         private static readonly string[] BugNames =
         {
-            "Fast", "Tough", "Splitter", "Glitch", "Nest", "Laser", "Drone", "Armoured", "Boss",
+            "Fast", "Tough", "Splitter", "Glitch", "Nest", "Laser", "Drone", "Armoured", "Exploder", "Miner", "Cannon", "Boss",
         };
 
         private Palette palette;
@@ -45,7 +45,8 @@ namespace Swarm.Game
         public void Open(World world)
         {
             player.Clear();
-            player.Add(("Health", $"{Round(world.Health)} of {Round(World.MaxHealth)}"));
+            player.Add(("Health", $"{Round(world.Health)} of {Round(world.MaxHealth)}"));
+            player.Add(("Damage taken", $"{Round(world.DamageTaken * 100f)}%"));
             player.Add(("Move speed", OneDecimal(world.PlayerMoveSpeed)));
             player.Add(("Attack speed", $"{Round(world.FireRate * 100f)}%"));
             player.Add(("Weapon power", $"{Round(world.WeaponPower * 100f)}%"));
@@ -53,7 +54,7 @@ namespace Swarm.Game
             {
                 if (world.Upgrades.LevelOf(weapon) > 0)
                 {
-                    player.Add((UpgradeCards.Name(weapon), DamageText(world, weapon)));
+                    player.Add((UpgradeCards.Name(weapon, world.Upgrades.FormOf(weapon)), DamageText(world, weapon)));
                 }
             }
 

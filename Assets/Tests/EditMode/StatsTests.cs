@@ -30,7 +30,7 @@ public class StatsTests
 
         world.Place(0, 0.5f, 0f);
         world.Step(Dt, 0f, 0f, spawn: false);
-        Assert.That(World.MaxHealth - world.Health, Is.EqualTo(world.DamageOf(kind)).Within(0.01f));
+        Assert.That(world.MaxHealth - world.Health, Is.EqualTo(world.DamageOf(kind)).Within(0.01f));
     }
 
     [Test]
@@ -69,8 +69,8 @@ public class StatsTests
         Assert.That(world.WeaponPower, Is.EqualTo(1f), "an offer that is not taken yet");
         world.Choose(0);
         world.Upgrades.SetLevel(UpgradeKind.Fireball, 1);
-        Assert.That(world.WeaponPower, Is.EqualTo(1.05f).Within(0.0001f));
-        Assert.That(world.Arsenal.DamageOf(UpgradeKind.Fireball), Is.EqualTo(10.5f).Within(0.001f));
+        Assert.That(world.WeaponPower, Is.EqualTo(1.1f).Within(0.0001f));
+        Assert.That(world.Arsenal.DamageOf(UpgradeKind.Fireball), Is.EqualTo(11f).Within(0.001f));
     }
 
     [Test]

@@ -6,13 +6,25 @@ A survivors-style arcade game for phone and desktop browsers. You are a server, 
 
 It needs Safari 16.4 or a recent version of another browser.
 
-Drag anywhere to move, or use the arrow keys or WASD. Weapons fire on their own. Every 10 seconds, or sooner with enough kills, pick one of three random power-ups: fireball, sword, blast, lightning, drones, attack speed or move speed. Each pick also makes every weapon 5% stronger.
+Drag anywhere to move, or use the arrow keys or WASD. Weapons fire on their own. Every 10 seconds, or sooner with enough kills, pick one of three random power-ups: a weapon, attack speed, move speed, more health or armour. Rarely, when you are hurt, one of them heals you completely. Each pick also heals a little and makes every weapon 10% stronger.
+
+Upgrades never run out. After level 5 a weapon evolves, and you choose its form for the rest of the round:
+
+| Weapon | Forms |
+|---|---|
+| Sword | Greatsword (strong), polearm (long and slow) or dagger (short and fast). Starts again with one blade |
+| Fireball | Meteor (explodes) or scatterfire (many small shots) |
+| Blast | Nova (wide) or pulse (often) |
+| Lightning | Chain lightning (many bugs) or thunderbolt (the toughest bugs) |
+| Drones | Swarmlings (many) or gunships (heavy) |
+
+Evolved weapons glow at level 10 and burn at level 14. After that, only their damage keeps growing.
 
 Tap the button in the top right corner, or press P, to pause and see your numbers and those of every bug met so far. Tap anywhere to continue.
 
 While the game is paused or over, a bar at the top leads to my other pages, and asks first if you would lose a round. Its Settings button changes the theme, colour, text size, contrast and motion. The game follows your device until you choose, and shares your choices with my other sites.
 
-The bugs get more numerous, faster, tougher and stronger until you die. Later ones teleport, launch drones, fire lasers or wear armour, and bosses come in rounds: one, then two, then three, each round a minute after the last boss died. The score is how long you last.
+The bugs get more numerous, faster, tougher and stronger until you die. Later ones teleport, launch drones, fire lasers, wear armour, explode, drop mines or shoot from far away, and bosses come in rounds: one, then two, then three, each round a minute after the last boss died. The score is how long you last.
 
 ## Commands
 
@@ -23,6 +35,7 @@ You need the Unity version in `ProjectSettings/ProjectVersion.txt`, with Web Bui
 | `scripts/lint.sh` | Checks formatting and runs the .NET analyzers. `--fix` corrects formatting |
 | `scripts/unity.sh test` | Runs the tests |
 | `scripts/unity.sh preview` | Renders every theme and colour to `Build/preview-*.png` |
+| `scripts/unity.sh forms` | Renders weapon forms, tiers and special bugs to `Build/forms-*.png` |
 | `scripts/unity.sh fast` | Builds quickly to `Build/fast` |
 | `scripts/unity.sh release` | Builds the smallest download to `Build/release` |
 | `scripts/unity.sh scene` | Recreates the scene from code |
@@ -54,4 +67,5 @@ Add `?stress=500` to the address for 500 bugs at once, every weapon and no damag
 - It uses the built-in renderer and no UI or input packages, to keep the download small. The built-in renderer is deprecated but supported throughout Unity 6.7.
 - Unity's own compression is off, because GitHub Pages cannot send the headers it needs.
 - The best time is saved in the browser. Clearing site data removes it.
-- Difficulty and balance numbers are constants at the top of `World.cs`, `Arsenal.cs`, `EnemyPowers.cs` and `Enemies.cs`. `BalanceTests` plays whole rounds with bots and prints how long they last.
+- Only damage and health grow without a limit. Reach, speed, push and the number of shots stop, or some builds could never lose. The size of explosions and mines never changes, so a safe distance stays safe.
+- Difficulty and balance numbers are constants at the top of `World.cs`, `WeaponForms.cs`, `Upgrades.cs`, `EnemyPowers.cs`, `EnemyHazards.cs` and `Enemies.cs`. `BalanceTests` plays whole rounds with bots and prints how long they last.

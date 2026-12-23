@@ -22,7 +22,9 @@ namespace Swarm.Simulation
         public const int MaxEnemies = 1024;
         public const float PlayerRadius = 0.45f;
         public const float PlayerSpeed = 4.2f;
-        public const float MaxHealth = 100f;
+
+        /// <summary>Health at the start of a round, and the most without upgrades.</summary>
+        public const float StartingHealth = 100f;
         public const float HitDamage = 10f;
 
         /// <summary>Seconds of safety after a hit, so a crowd cannot kill in one frame.</summary>
@@ -44,6 +46,12 @@ namespace Swarm.Simulation
         // Also grows with the square of time, to outrun a player with every upgrade.
         private const float ExtraHealthPerMinuteSquared = 0.25f;
 
+        // After this, bugs also multiply their health and damage every minute. The player only adds
+        // to theirs, so however good the upgrades are, the bugs win in the end.
+        private const float LateFromMinutes = 5f;
+        private const float LateHealthPerMinute = 1.25f;
+        private const float LateDamagePerMinute = 1.1f;
+
         // When each special bug first appears, and how many there can be at once.
         private const float GlitchFromSeconds = 30f;
         private const float NestFromSeconds = 50f;
@@ -51,14 +59,26 @@ namespace Swarm.Simulation
         private const int MaxGlitches = 10;
         private const int MaxNests = 4;
         private const int MaxLasers = 4;
+        private const int MostLasers = 8;
         private const float ArmouredFromSeconds = 90f;
         private const int MaxArmoured = 6;
+        private const float ExploderFromSeconds = 100f;
+        private const int MaxExploders = 6;
+        private const float MinerFromSeconds = 125f;
+        private const int MaxMiners = 3;
+        private const float CannonFromSeconds = 150f;
+
+        // Bugs that shoot become more common, because fast blades keep all others away.
+        private const int MostCannons = 9;
 
         // An armoured bug's last share of health is what is left when the armour breaks.
         private const float UnarmouredShare = 0.35f;
         private const float BrokenArmourSpeedFactor = 2.7f;
         private const float BrokenArmourDamageFactor = 2.5f;
 
+        private const float ExploderDamageFactor = 2.5f;
+        private const float MineDamageFactor = 2f;
+        private const float ShotDamageFactor = 2f;
         private const float SecondsBetweenBosses = 60f;
         private const float BossDamageFactor = 3f;
 
@@ -67,10 +87,17 @@ namespace Swarm.Simulation
 
         private const float SpeedPerUpgrade = 0.08f;
         private const float FireRatePerUpgrade = 0.15f;
-        private const float HealPerChoice = 5f;
+        private const float HealthPerUpgrade = 20f;
+        private const float ArmourPerUpgrade = 0.05f;
+
+        // Share of all health that every choice restores.
+        private const float HealPerChoice = 0.1f;
+
+        // Below this share of all health, a full heal can be offered.
+        private const float NeedsHealingBelow = 0.7f;
 
         // Every choice makes all weapons stronger, so upgrades are worth more the longer a round lasts.
-        private const float PowerPerChoice = 0.05f;
+        private const float PowerPerChoice = 0.1f;
 
         // Choosing takes the thumb off the joystick, so allow a moment to get moving again.
         private const float SafeSecondsAfterChoice = 0.3f;
@@ -89,6 +116,9 @@ namespace Swarm.Simulation
         private const float PushShare = 0.25f;
         private const float Tiny = 1e-4f;
 
+        // High enough for the last tier.
+        private const int StressLevel = 20;
+
         private readonly SpatialGrid grid = new SpatialGrid(MaxEnemies);
         private readonly int stressCount;
         private readonly bool[] met = new bool[(int)EnemyKind.Boss + 1];
@@ -100,7 +130,7 @@ namespace Swarm.Simulation
 
         /// <param name="seed">The same seed and input replay the same round.</param>
         /// <param name="stressCount">
-        /// Above zero, starts with this many enemies, every weapon is at its maximum, and
+        /// Above zero, starts with this many enemies, every weapon is evolved to its last tier, and
         /// the player cannot be hurt. Used to measure frame rate on real phones.
         /// </param>
         public World(uint seed, int stressCount = 0)
@@ -109,12 +139,19 @@ namespace Swarm.Simulation
             this.stressCount = Math.Clamp(stressCount, 0, MaxEnemies);
             Arsenal = new Arsenal(this);
             Powers = new EnemyPowers(this);
+            Hazards = new EnemyHazards(this);
             if (stressCount > 0)
             {
                 untilBoss = 0f;
                 for (UpgradeKind weapon = UpgradeKind.Fireball; weapon <= UpgradeKind.Drones; weapon++)
                 {
-                    Upgrades.SetLevel(weapon, Upgrades.MaxLevel);
+                    // The forms with the most to draw and check.
+                    WeaponForm form = weapon == UpgradeKind.Sword ? WeaponForm.Dagger
+                        : weapon == UpgradeKind.Fireball ? WeaponForm.Scatterfire
+                        : weapon == UpgradeKind.Blast ? WeaponForm.Pulse
+                        : weapon == UpgradeKind.Lightning ? WeaponForm.Chain
+                        : WeaponForm.Swarmlings;
+                    Upgrades.SetForm(weapon, form, StressLevel);
                 }
             }
         }
@@ -122,6 +159,8 @@ namespace Swarm.Simulation
         public Arsenal Arsenal { get; }
 
         public EnemyPowers Powers { get; }
+
+        public EnemyHazards Hazards { get; }
 
         public Upgrades Upgrades { get; } = new Upgrades();
 
@@ -156,7 +195,13 @@ namespace Swarm.Simulation
 
         public float PreviousPlayerY { get; private set; }
 
-        public float Health { get; private set; } = MaxHealth;
+        public float Health { get; private set; } = StartingHealth;
+
+        /// <summary>The most health the player can have now.</summary>
+        public float MaxHealth => StartingHealth + (HealthPerUpgrade * Upgrades.LevelOf(UpgradeKind.MaxHealth));
+
+        /// <summary>Share of each hit that still hurts the player, from 1 down to 0.5.</summary>
+        public float DamageTaken => 1f - (ArmourPerUpgrade * Upgrades.LevelOf(UpgradeKind.Armour));
 
         /// <summary>True for a moment after the player is hurt.</summary>
         public bool IsHurt => hitCooldownLeft > HitCooldown - 0.15f;
@@ -171,11 +216,13 @@ namespace Swarm.Simulation
         public float SpeedFactor => Math.Min(SpeedFactorLimit, 1f + (ExtraSpeedPerMinute * Minutes));
 
         /// <summary>How many times harder than at the start bugs hit now.</summary>
-        public float DamageFactor => 1f + (ExtraDamagePerMinute * Minutes);
+        public float DamageFactor =>
+            (1f + (ExtraDamagePerMinute * Minutes)) * MathF.Pow(LateDamagePerMinute, LateMinutes);
 
         /// <summary>How many times the starting health new bugs have now.</summary>
         public float HealthFactor =>
-            1f + (ExtraHealthPerMinute * Minutes) + (ExtraHealthPerMinuteSquared * Minutes * Minutes);
+            (1f + (ExtraHealthPerMinute * Minutes) + (ExtraHealthPerMinuteSquared * Minutes * Minutes))
+            * MathF.Pow(LateHealthPerMinute, LateMinutes);
 
         /// <summary>World units per second, with upgrades.</summary>
         public float PlayerMoveSpeed => PlayerSpeed * (1f + (SpeedPerUpgrade * Upgrades.LevelOf(UpgradeKind.MoveSpeed)));
@@ -190,6 +237,8 @@ namespace Swarm.Simulation
         public float SpawnRadius { get; set; } = 17f;
 
         private float Minutes => Elapsed / 60f;
+
+        private float LateMinutes => Math.Max(0f, Minutes - LateFromMinutes);
 
         private int TargetCount => stressCount > 0
             ? stressCount
@@ -210,7 +259,7 @@ namespace Swarm.Simulation
 
         /// <summary>Health that the player loses to one hit now.</summary>
         public float DamageOf(EnemyKind kind, bool armourBroken = false) =>
-            HitDamage * DamageFactor * HitFactor(kind, armourBroken);
+            HitDamage * DamageFactor * DamageTaken * HitFactor(kind, armourBroken);
 
         /// <summary>Adds an enemy at a position. Does nothing when the swarm is full.</summary>
         public void Spawn(EnemyKind kind, float x, float y)
@@ -257,9 +306,10 @@ namespace Swarm.Simulation
             Separate();
             ResolvePlayerContact();
             Powers.Step(dt, ref random);
+            Hazards.Step(dt);
             Arsenal.Step(dt, FireRate);
             RemoveDead();
-            if (Phase == RoundPhase.Playing && stressCount == 0 && Upgrades.TryDeal(dt, ref random))
+            if (Phase == RoundPhase.Playing && stressCount == 0 && Upgrades.TryDeal(dt, Health < MaxHealth * NeedsHealingBelow, ref random))
             {
                 Phase = RoundPhase.Choosing;
             }
@@ -273,8 +323,15 @@ namespace Swarm.Simulation
                 return;
             }
 
+            UpgradeKind picked = Upgrades.Offer(offer);
             Upgrades.Take(offer);
-            Health = Math.Min(MaxHealth, Health + HealPerChoice);
+            float healed = picked switch
+            {
+                UpgradeKind.FullHeal => MaxHealth,
+                UpgradeKind.MaxHealth => HealthPerUpgrade,
+                _ => 0f,
+            };
+            Health = Math.Min(MaxHealth, Health + healed + (HealPerChoice * MaxHealth));
             hitCooldownLeft = Math.Max(hitCooldownLeft, SafeSecondsAfterChoice);
             Phase = RoundPhase.Playing;
         }
@@ -298,6 +355,24 @@ namespace Swarm.Simulation
             }
 
             return nearest;
+        }
+
+        /// <summary>The living bug with the most health within range of the player, or -1.</summary>
+        /// <param name="skip">Bugs to leave out.</param>
+        internal int Healthiest(float range, ReadOnlySpan<int> skip)
+        {
+            int healthiest = -1;
+            float most = 0f;
+            for (int i = 0; i < Count; i++)
+            {
+                if (EnemyHealth[i] > most && DistanceToPlayer(i) < range && skip.IndexOf(i) < 0)
+                {
+                    most = EnemyHealth[i];
+                    healthiest = i;
+                }
+            }
+
+            return healthiest;
         }
 
         /// <summary>The first living bug that a circle overlaps, or -1.</summary>
@@ -386,18 +461,22 @@ namespace Swarm.Simulation
             }
 
             hitCooldownLeft = HitCooldown;
-            Health = Math.Max(0f, Health - (HitDamage * DamageFactor * factor));
+            Health = Math.Max(0f, Health - (HitDamage * DamageFactor * DamageTaken * factor));
             if (Health <= 0f)
             {
                 Phase = RoundPhase.Dead;
             }
         }
 
-        // How many times the damage of a normal bug.
-        private static float HitFactor(EnemyKind kind, bool armourBroken) =>
-            kind == EnemyKind.Boss ? BossDamageFactor
-            : armourBroken ? BrokenArmourDamageFactor
-            : 1f;
+        /// <summary>How many times the damage of a normal bug, also for what it fires or drops.</summary>
+        internal static float HitFactor(EnemyKind kind, bool armourBroken = false) => kind switch
+        {
+            EnemyKind.Boss => BossDamageFactor,
+            EnemyKind.Exploder => ExploderDamageFactor,
+            EnemyKind.Miner => MineDamageFactor,
+            EnemyKind.Cannon => ShotDamageFactor,
+            _ => armourBroken ? BrokenArmourDamageFactor : 1f,
+        };
 
         private static float Length(float x, float y) => MathF.Sqrt((x * x) + (y * y));
 
@@ -477,7 +556,7 @@ namespace Swarm.Simulation
                 return EnemyKind.Nest;
             }
 
-            if (special > 0.91f && (all || Elapsed > LaserFromSeconds) && CountOf(EnemyKind.Laser) < MaxLasers)
+            if (special > 0.91f && (all || Elapsed > LaserFromSeconds) && CountOf(EnemyKind.Laser) < Math.Min(MostLasers, MaxLasers + (int)(Minutes / 2f)))
             {
                 return EnemyKind.Laser;
             }
@@ -485,6 +564,22 @@ namespace Swarm.Simulation
             if (special > 0.85f && (all || Elapsed > ArmouredFromSeconds) && CountOf(EnemyKind.Armoured) < MaxArmoured)
             {
                 return EnemyKind.Armoured;
+            }
+
+            if (special > 0.80f && (all || Elapsed > ExploderFromSeconds) && CountOf(EnemyKind.Exploder) < MaxExploders)
+            {
+                return EnemyKind.Exploder;
+            }
+
+            if (special > 0.77f && (all || Elapsed > MinerFromSeconds) && CountOf(EnemyKind.Miner) < MaxMiners)
+            {
+                return EnemyKind.Miner;
+            }
+
+            if (special > 0.72f && (all || Elapsed > CannonFromSeconds)
+                && CountOf(EnemyKind.Cannon) < Math.Min(MostCannons, (int)Minutes + 1))
+            {
+                return EnemyKind.Cannon;
             }
 
             float roll = random.Next();
@@ -530,6 +625,11 @@ namespace Swarm.Simulation
                 }
                 else if (distance > Tiny && !Powers.HoldsStill(i, distance))
                 {
+                    if (Powers.Circles(i, distance))
+                    {
+                        (dx, dy) = (-dy, dx);
+                    }
+
                     float move = SpeedOf(Kinds[i], IsArmourBroken(i)) * dt / distance;
                     X[i] += dx * move;
                     Y[i] += dy * move;

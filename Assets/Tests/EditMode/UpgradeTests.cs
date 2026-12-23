@@ -105,7 +105,7 @@ public class UpgradeTests
         int needed = world.Upgrades.PointsNeeded;
         Assert.That(needed, Is.EqualTo(20));
         world.Upgrades.AddPoints(needed - 1);
-        Run(world, Dt);
+        Run(world, Upgrades.LeastSecondsPerChoice + 0.1f);
         Assert.That(world.Phase, Is.EqualTo(RoundPhase.Playing));
         world.Upgrades.AddPoints(1);
         Run(world, Dt);
@@ -114,11 +114,88 @@ public class UpgradeTests
     }
 
     [Test]
+    public void ChoicesNeverComeTooOften()
+    {
+        World world = WorldWithOnly(null);
+        world.Upgrades.AddPoints(1000000);
+        Run(world, Upgrades.LeastSecondsPerChoice - 0.2f);
+        Assert.That(world.Phase, Is.EqualTo(RoundPhase.Playing));
+        Run(world, 0.4f);
+        Assert.That(world.Phase, Is.EqualTo(RoundPhase.Choosing));
+    }
+
+    [Test]
+    public void AFullHealIsRareAndOnlyForThePlayerWhoIsHurt()
+    {
+        Assert.That(FullHeals(hurt: false), Is.Zero);
+        Assert.That(FullHeals(hurt: true), Is.InRange(60, 140));
+    }
+
+    [Test]
+    public void AHealthyPlayerIsNeverOfferedAFullHeal()
+    {
+        World world = WorldWithOnly(null);
+        for (int choice = 0; choice < 200; choice++)
+        {
+            DealNow(world);
+            for (int i = 0; i < world.Upgrades.OfferCount; i++)
+            {
+                Assert.That(world.Upgrades.Offer(i), Is.Not.EqualTo(UpgradeKind.FullHeal));
+            }
+
+            world.Choose(0);
+        }
+    }
+
+    [Test]
+    public void AFullHealFillsAllHealth()
+    {
+        World world = HurtWorld();
+        for (int choice = 0; choice < 300; choice++)
+        {
+            DealNow(world);
+            for (int i = 0; i < world.Upgrades.OfferCount; i++)
+            {
+                if (world.Upgrades.Offer(i) == UpgradeKind.FullHeal)
+                {
+                    Assert.That(world.Health, Is.LessThan(world.MaxHealth));
+                    world.Choose(i);
+                    Assert.That(world.Health, Is.EqualTo(world.MaxHealth));
+                    return;
+                }
+            }
+
+            // Not through the world, which would heal a little.
+            world = HurtWorld((uint)choice + 2);
+        }
+
+        Assert.Fail("no full heal in 300 choices");
+    }
+
+    [Test]
+    public void MoreHealthRaisesTheMaximumAndHealsThatMuch()
+    {
+        World world = WorldWithOnly(null);
+        world.Upgrades.SetLevel(UpgradeKind.MaxHealth, 3);
+        Assert.That(world.MaxHealth, Is.EqualTo(World.StartingHealth + 60f));
+    }
+
+    [Test]
+    public void ArmourStopsAtHalfTheDamage()
+    {
+        World world = WorldWithOnly(null);
+        world.Upgrades.SetLevel(UpgradeKind.Armour, 1000);
+        Assert.That(world.DamageTaken, Is.EqualTo(0.5f).Within(0.0001f));
+        world.Spawn(EnemyKind.Fast, 0.3f, 0f);
+        Run(world, Dt);
+        Assert.That(World.StartingHealth - world.Health, Is.EqualTo(World.HitDamage * 0.5f).Within(0.05f));
+    }
+
+    [Test]
     public void TheRoundWaitsForAValidChoice()
     {
         World world = WorldWithOnly(null);
-        world.Upgrades.AddPoints(100);
-        Run(world, Dt);
+        DealNow(world);
         Assert.That(world.IsOver, Is.False);
         Assert.That(world.Upgrades.OfferCount, Is.EqualTo(3));
         float paused = world.Elapsed;
@@ -136,33 +213,35 @@ public class UpgradeTests
     }
 
     [Test]
-    public void OffersAreDifferentAndStopAtTheMaximum()
+    public void ChoicesNeverRunOut()
     {
         World world = WorldWithOnly(null);
         Upgrades upgrades = world.Upgrades;
-        int choices = 0;
-        for (; choices < 100; choices++)
+        var random = new RandomSource(3);
+        for (int choice = 0; choice < 500; choice++)
         {
-            upgrades.AddPoints(100000);
-            Run(world, Dt);
-            if (world.Phase != RoundPhase.Choosing)
-            {
-                break;
-            }
-
+            DealNow(world);
+            Assert.That(world.Phase, Is.EqualTo(RoundPhase.Choosing), $"choice {choice}");
+            Assert.That(upgrades.OfferCount, Is.InRange(2, 3));
             for (int i = 0; i < upgrades.OfferCount; i++)
             {
-                Assert.That(upgrades.LevelOf(upgrades.Offer(i)), Is.LessThan(Upgrades.MaxLevel));
+                UpgradeKind kind = upgrades.Offer(i);
+                Assert.That(kind == UpgradeKind.FullHeal || upgrades.LevelOf(kind) < Upgrades.LastLevelOf(kind));
                 for (int j = 0; j < i; j++)
                 {
-                    Assert.That(upgrades.Offer(i), Is.Not.EqualTo(upgrades.Offer(j)));
+                    Assert.That((kind, upgrades.OfferedForm(i)), Is.Not.EqualTo((upgrades.Offer(j), upgrades.OfferedForm(j))));
                 }
             }
 
-            world.Choose(0);
+            world.Choose((int)(random.Next() * upgrades.OfferCount));
         }
 
-        Assert.That(choices, Is.EqualTo(Upgrades.KindCount * Upgrades.MaxLevel));
+        for (int weapon = 0; weapon < Upgrades.WeaponCount; weapon++)
+        {
+            Assert.That(upgrades.LevelOf((UpgradeKind)weapon), Is.GreaterThan(WeaponForms.LastBasicLevel));
+        }
+
+        Assert.That(upgrades.LevelOf(UpgradeKind.FireRate), Is.EqualTo(Upgrades.LastLevelOf(UpgradeKind.FireRate)));
     }
 
     private static World WorldWithOnly(UpgradeKind? kind)
@@ -175,6 +254,43 @@ public class UpgradeTests
         }
 
         return world;
+    }
+
+    private static World HurtWorld(uint seed = 1)
+    {
+        var world = new World(seed);
+        world.Upgrades.SetLevel(UpgradeKind.Fireball, 0);
+        while (world.Health > World.StartingHealth * 0.6f)
+        {
+            world.HurtPlayer(1f);
+            Run(world, World.HitCooldown + Dt);
+        }
+
+        return world;
+    }
+
+    // Among 1000 choices.
+    private static int FullHeals(bool hurt)
+    {
+        var upgrades = new Upgrades();
+        var random = new RandomSource(9);
+        int count = 0;
+        for (int choice = 0; choice < 1000; choice++)
+        {
+            upgrades.TryDeal(Upgrades.SecondsPerChoice, hurt, ref random);
+            for (int i = 0; i < upgrades.OfferCount; i++)
+            {
+                count += upgrades.Offer(i) == UpgradeKind.FullHeal ? 1 : 0;
+            }
+        }
+
+        return count;
+    }
+
+    private static void DealNow(World world)
+    {
+        world.Upgrades.AddPoints(1000000);
+        Run(world, Upgrades.LeastSecondsPerChoice + 0.1f);
     }
 
     private static int KillsInTwoSeconds(int fireRateLevel)

@@ -10,8 +10,8 @@ namespace Swarm.Game
     {
         // Sizes in units for normal text, with room for every weapon and every kind of bug.
         private const float TableWidth = 88f;
-        private const float PlayerHeight = 53f;
-        private const float BugsHeight = 58f;
+        private const float PlayerHeight = 51f;
+        private const float BugsHeight = 64.6f;
         private const float TitleHeight = 13f;
         private const float FooterHeight = 11f;
         private const float Gap = 5f;

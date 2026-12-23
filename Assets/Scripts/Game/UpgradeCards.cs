@@ -5,9 +5,10 @@ namespace Swarm.Game
     /// <summary>Wording of the cards shown at each upgrade choice.</summary>
     public static class UpgradeCards
     {
+        // Indexed by UpgradeKind.
         private static readonly string[] Names =
         {
-            "Fireball", "Sword", "Blast", "Lightning", "Drones", "Attack speed", "Move speed",
+            "Fireball", "Sword", "Blast", "Lightning", "Drones", "Attack speed", "Move speed", "More health", "Armour", "Full heal",
         };
 
         private static readonly string[] Descriptions =
@@ -19,10 +20,78 @@ namespace Swarm.Game
             "Hunt bugs on their own",
             "Every weapon works 15% faster",
             "You move 8% faster",
+            "20 more health, filled at once",
+            "Hits take 5% less, down to half",
+            "Back to full health",
         };
 
-        public static string Name(UpgradeKind kind) => Names[(int)kind];
+        // Indexed by WeaponForm.
+        private static readonly string[] FormNames =
+        {
+            string.Empty, "Greatsword", "Polearm", "Dagger", "Meteor", "Scatterfire", "Nova", "Pulse", "Chain lightning",
+            "Thunderbolt", "Swarmlings", "Gunships",
+        };
 
-        public static string Description(UpgradeKind kind) => Descriptions[(int)kind];
+        private static readonly string[] FormDescriptions =
+        {
+            string.Empty,
+            "Wide and very strong",
+            "Long reach, but slow",
+            "Short, but very fast",
+            "Large shots that explode",
+            "Many small shots, very often",
+            "A wide and strong wave",
+            "Small waves, very often",
+            "Jumps between many bugs",
+            "Heavy strikes on the toughest bugs",
+            "Many small, fast drones",
+            "A few large, heavy drones",
+        };
+
+        /// <summary>The name of an upgrade, or of the form that a weapon has.</summary>
+        public static string Name(UpgradeKind kind, WeaponForm form = WeaponForm.Basic) =>
+            form == WeaponForm.Basic ? Names[(int)kind] : FormNames[(int)form];
+
+        public static string Description(UpgradeKind kind, WeaponForm form = WeaponForm.Basic) =>
+            form == WeaponForm.Basic ? Descriptions[(int)kind] : FormDescriptions[(int)form];
+
+        /// <summary>The title above the cards.</summary>
+        public static string Title(Upgrades upgrades) =>
+            upgrades.IsEvolving ? $"{Name(upgrades.Offer(0))}: pick its new form" : "Pick a power-up";
+
+        /// <summary>The last line of a card: what taking it changes.</summary>
+        public static string Progress(Upgrades upgrades, int offer)
+        {
+            UpgradeKind kind = upgrades.Offer(offer);
+            int level = upgrades.LevelOf(kind);
+            if (upgrades.IsEvolving)
+            {
+                return kind == UpgradeKind.Sword ? "One blade again. More come with levels" : "Stays for the whole round";
+            }
+
+            if (kind == UpgradeKind.FullHeal)
+            {
+                return "Rare";
+            }
+
+            if (level == 0)
+            {
+                return "New";
+            }
+
+            string next = $"Level {level} to {level + 1}";
+            if (!Upgrades.IsWeapon(kind))
+            {
+                return level + 1 == Upgrades.LastLevelOf(kind) ? $"{next}, the last" : next;
+            }
+
+            if (level + 1 == WeaponForms.LastBasicLevel)
+            {
+                return $"{next}, then it evolves";
+            }
+
+            int tier = WeaponForms.Tier(upgrades.FormOf(kind), level + 1);
+            return tier > upgrades.TierOf(kind) ? $"{next}, tier {tier}!" : next;
+        }
     }
 }

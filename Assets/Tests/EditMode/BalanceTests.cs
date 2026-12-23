@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using NUnit.Framework;
 using Swarm.Simulation;
 
@@ -9,7 +10,7 @@ using Swarm.Simulation;
 public class BalanceTests
 {
     private const int Rounds = 20;
-    private const float LimitSeconds = 900f;
+    private const float LimitSeconds = 1800f;
     private const float Dt = 1f / 60f;
 
     [Test]
@@ -23,9 +24,9 @@ public class BalanceTests
     public void DodgingLastsMinutesButNobodyLastsForever()
     {
         Result result = Play("dodge", Dodge);
-        Assert.That(result.AverageSeconds, Is.InRange(75f, 180f));
+        Assert.That(result.AverageSeconds, Is.InRange(75f, 400f));
         Assert.That(result.LongestSeconds, Is.LessThan(LimitSeconds));
-        Assert.That(result.SecondsPerChoice, Is.InRange(5f, 10.1f));
+        Assert.That(result.SecondsPerChoice, Is.InRange(Upgrades.LeastSecondsPerChoice, 10.1f));
     }
 
     private static Result Play(string name, Func<World, (float X, float Y)> move)
@@ -34,8 +35,12 @@ public class BalanceTests
         float shortest = float.MaxValue;
         float kills = 0f;
         float choices = 0f;
-        for (uint seed = 1; seed <= Rounds; seed++)
+        var worlds = new World[Rounds];
+
+        // Rounds do not share anything, so play them side by side.
+        Parallel.For(0, Rounds, round =>
         {
+            uint seed = (uint)round + 1;
             var world = new World(seed * 7919);
             var choice = new RandomSource(seed);
             while (!world.IsOver && world.Elapsed < LimitSeconds)
@@ -49,6 +54,11 @@ public class BalanceTests
                 world.Step(Dt, x, y);
             }
 
+            worlds[round] = world;
+        });
+
+        foreach (World world in worlds)
+        {
             result.AverageSeconds += world.Elapsed / Rounds;
             result.LongestSeconds = Math.Max(result.LongestSeconds, world.Elapsed);
             shortest = Math.Min(shortest, world.Elapsed);
