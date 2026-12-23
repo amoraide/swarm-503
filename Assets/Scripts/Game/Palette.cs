@@ -1,38 +1,54 @@
+using DesignSystem;
 using UnityEngine;
 
 namespace Swarm.Game
 {
-    /// <summary>Colours for one theme. Paper, ink, line and accent match the personal site.</summary>
+    /// <summary>
+    /// The colours for one look. The shared ones come from the design system. The bugs' own are
+    /// chosen to stay clear of every accent, because the player can pick any of them.
+    /// </summary>
     public sealed class Palette
     {
-        public static readonly Palette Light = new Palette(
-            0xfafbfb, 0x171b1e, 0xdbe0e2, 0x0b5c69, 0xc4620f, 0xa8324a, 0x6a4bb0, 0x2f7d3b);
-
-        public static readonly Palette Dark = new Palette(
-            0x121618, 0xe6e9ea, 0x2b3236, 0x82cbd6, 0xf0a35e, 0xe07a86, 0xb9a2ea, 0x8fd08a);
-
-        private Palette(int paper, int ink, int line, int accent, int fast, int tough, int splitter, int special)
+        /// <param name="color">The first choice, Default, is the game's own: magenta.</param>
+        /// <param name="moreContrast">Moves quiet colours one step up, as on the websites.</param>
+        public Palette(bool isDark, ColorChoice color, bool moreContrast)
         {
-            Paper = FromHex(paper);
-            Ink = FromHex(ink);
-            Line = FromHex(line);
-            Accent = FromHex(accent);
-            Fast = FromHex(fast);
-            Tough = FromHex(tough);
-            Splitter = FromHex(splitter);
-            Special = FromHex(special);
+            int[] accents = isDark ? Shared.AccentsDark : Shared.AccentsLight;
+            Paper = FromHex(isDark ? Shared.PaperDark : Shared.PaperLight);
+            Ink = FromHex(isDark ? Shared.InkDark : Shared.InkLight);
+            Grid = FromHex(isDark ? Shared.LineDark : Shared.LineLight);
+            Border = moreContrast ? FromHex(isDark ? Shared.MutedDark : Shared.MutedLight) : Grid;
+            Surface = moreContrast ? Paper : Grid;
+            Accent = FromHex(accents[Mathf.Max(0, (int)color - (int)ColorChoice.Magenta)]);
+            Fast = FromHex(isDark ? 0xd6c02c : 0x9c7c00);
+            Tough = FromHex(isDark ? 0x3a8ff0 : 0x3f7fd0);
+            Splitter = FromHex(isDark ? 0xa866f5 : 0x5138b7);
+            Special = FromHex(isDark ? 0x5cb544 : 0x1c882d);
+        }
+
+        public Palette(Look look)
+            : this(look.IsDark, look.Color, look.MoreContrast)
+        {
         }
 
         public Color32 Paper { get; }
 
         public Color32 Ink { get; }
 
-        public Color32 Line { get; }
+        /// <summary>The lines on the floor. They stay quiet, because they are everywhere.</summary>
+        public Color32 Grid { get; }
+
+        /// <summary>Behind text on cards and buttons.</summary>
+        public Color32 Surface { get; }
+
+        /// <summary>Around cards and buttons. Only visible with more contrast.</summary>
+        public Color32 Border { get; }
 
         public Color32 Accent { get; }
 
         public Color32 Fast { get; }
 
+        /// <summary>Tough bugs and bosses.</summary>
         public Color32 Tough { get; }
 
         public Color32 Splitter { get; }

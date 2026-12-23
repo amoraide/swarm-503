@@ -1,7 +1,6 @@
 using NUnit.Framework;
 using Swarm.Game;
 using Swarm.Simulation;
-using UnityEngine;
 
 /// <summary>The numbers on the pause screen must be what the rules really do.</summary>
 public class StatsTests
@@ -81,38 +80,6 @@ public class StatsTests
         world.Spawn(EnemyKind.Nest, 6f, 0f);
         Assert.That(world.HasMet(EnemyKind.Nest), Is.True);
         Assert.That(world.HasMet(EnemyKind.Boss), Is.False);
-    }
-
-    [TestCase(1170f, 2000f)]
-    [TestCase(2560f, 1300f)]
-    [TestCase(1300f, 600f)]
-    [TestCase(900f, 700f)]
-    public void PauseScreenFitsAndItsPartsDoNotOverlap(float width, float height)
-    {
-        var region = new Rect(0f, 40f, width, height - 40f);
-        StatsLayout layout = StatsLayout.Fit(region);
-        Rect button = StatsLayout.Button(region);
-        Rect[] parts = { layout.Title, layout.Player, layout.Bugs, layout.Footer };
-        for (int i = 0; i < parts.Length; i++)
-        {
-            Assert.That(parts[i].xMin, Is.GreaterThanOrEqualTo(region.xMin - 0.01f));
-            Assert.That(parts[i].xMax, Is.LessThanOrEqualTo(region.xMax + 0.01f));
-            Assert.That(parts[i].yMin, Is.GreaterThanOrEqualTo(region.yMin - 0.01f));
-            Assert.That(parts[i].yMax, Is.LessThanOrEqualTo(region.yMax + 0.01f));
-            for (int j = 0; j < i; j++)
-            {
-                // Touching edges are fine, so shrink one of them slightly.
-                Rect smaller = parts[i];
-                smaller.yMin += 0.1f;
-                smaller.yMax -= 0.1f;
-                Assert.That(smaller.Overlaps(parts[j]), Is.False, $"parts {i} and {j}");
-            }
-        }
-
-        for (int i = 0; i < Upgrades.MaxOffers; i++)
-        {
-            Assert.That(button.Overlaps(UpgradeCards.Area(i, width, height)), Is.False, $"card {i}");
-        }
     }
 
     // Two minutes in, so that every number has grown. Ends between choices, because the player

@@ -10,6 +10,8 @@ Drag anywhere to move, or use the arrow keys or WASD. Weapons fire on their own.
 
 Tap the button in the top right corner, or press P, to pause and see your numbers and those of every bug met so far. Tap anywhere to continue.
 
+While the game is paused or over, the Settings button in the other corner changes the theme, colour, text size, contrast and motion. The game follows your device until you choose, and shares your choices with my other sites.
+
 The bugs get more numerous, faster, tougher and stronger until you die. Later ones teleport, launch drones, fire lasers or wear armour, and bosses come in rounds: one, then two, then three, each round a minute after the last boss died. The score is how long you last.
 
 ## Commands
@@ -20,7 +22,7 @@ You need the Unity version in `ProjectSettings/ProjectVersion.txt`, with Web Bui
 |---|---|
 | `scripts/lint.sh` | Checks formatting and runs the .NET analyzers. `--fix` corrects formatting |
 | `scripts/unity.sh test` | Runs the tests |
-| `scripts/unity.sh preview` | Renders both themes to `Build/preview-*.png` |
+| `scripts/unity.sh preview` | Renders every theme and colour to `Build/preview-*.png` |
 | `scripts/unity.sh fast` | Builds quickly to `Build/fast` |
 | `scripts/unity.sh release` | Builds the smallest download to `Build/release` |
 | `scripts/unity.sh scene` | Recreates the scene from code |
@@ -37,11 +39,16 @@ Add `?stress=500` to the address for 500 bugs at once, every weapon and no damag
 | `Assets/Scripts/Game` | Input, drawing and text |
 | `Assets/Editor` | Build, scene and preview commands |
 | `Assets/Tests/EditMode` | Tests of the rules |
-| `Assets/WebGLTemplates/Swarm` | The web page around the game |
+| `Assets/WebGLTemplates/Swarm` | The web page around the game, with the Settings panel |
+| `Assets/Plugins/WebGL` | How the game asks the page for the settings |
 | `Lint` | A project used only to run the analyzers |
 
 ## Design notes
 
+- `DesignSystem.cs`, `design-system.css` and `theme.js` are copies from my design system project. Change them there.
+- Settings is part of the web page, not drawn by the game, so it works like on my websites and adds almost nothing to the download.
+- Bug colours belong to the game. They must stay clear of every colour the player can choose, and `LookTests` checks that.
+- Less motion removes flashes and the growing blast wave, and fades the moving grid. It never changes the rules.
 - The swarm is held in arrays and drawn as one mesh, not as one object per bug, because a browser gives the game a single thread.
 - It uses the built-in renderer and no UI or input packages, to keep the download small. The built-in renderer is deprecated but supported throughout Unity 6.7.
 - Unity's own compression is off, because GitHub Pages cannot send the headers it needs.

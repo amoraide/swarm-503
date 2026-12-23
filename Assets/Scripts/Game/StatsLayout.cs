@@ -8,7 +8,7 @@ namespace Swarm.Game
     /// </summary>
     public readonly struct StatsLayout
     {
-        // Sizes in units, with room for every weapon and every kind of bug.
+        // Sizes in units for normal text, with room for every weapon and every kind of bug.
         private const float TableWidth = 88f;
         private const float PlayerHeight = 53f;
         private const float BugsHeight = 58f;
@@ -21,28 +21,32 @@ namespace Swarm.Game
         private const float WideWidth = (2f * TableWidth) + (4f * Margin);
         private const float WideHeight = TitleHeight + BugsHeight + FooterHeight;
 
-        private StatsLayout(Rect region)
+        private StatsLayout(Rect region, float textScale)
         {
-            float stacked = Mathf.Min(region.width / StackedWidth, region.height / StackedHeight);
-            float wide = Mathf.Min(region.width / WideWidth, region.height / WideHeight);
+            float stacked = Mathf.Min(region.width / StackedWidth, region.height / (StackedHeight * textScale));
+            float wide = Mathf.Min(region.width / WideWidth, region.height / (WideHeight * textScale));
             bool isWide = wide > stacked;
             Unit = Mathf.Max(stacked, wide);
+            Line = Unit * textScale;
 
             float width = (isWide ? WideWidth : StackedWidth) * Unit;
-            float height = (isWide ? WideHeight : StackedHeight) * Unit;
+            float height = (isWide ? WideHeight : StackedHeight) * Line;
             float left = region.center.x - (width / 2f) + (Margin * Unit);
             float top = region.center.y - (height / 2f);
-            float tables = top + (TitleHeight * Unit);
-            Title = new Rect(region.x, top, region.width, TitleHeight * Unit);
-            Footer = new Rect(region.x, top + height - (FooterHeight * Unit), region.width, FooterHeight * Unit);
-            Player = new Rect(left, tables, TableWidth * Unit, PlayerHeight * Unit);
+            float tables = top + (TitleHeight * Line);
+            Title = new Rect(region.x, top, region.width, TitleHeight * Line);
+            Footer = new Rect(region.x, top + height - (FooterHeight * Line), region.width, FooterHeight * Line);
+            Player = new Rect(left, tables, TableWidth * Unit, PlayerHeight * Line);
             Bugs = isWide
-                ? new Rect(left + ((TableWidth + (2f * Margin)) * Unit), tables, TableWidth * Unit, BugsHeight * Unit)
-                : new Rect(left, Player.yMax + (Gap * Unit), TableWidth * Unit, BugsHeight * Unit);
+                ? new Rect(left + ((TableWidth + (2f * Margin)) * Unit), tables, TableWidth * Unit, BugsHeight * Line)
+                : new Rect(left, Player.yMax + (Gap * Line), TableWidth * Unit, BugsHeight * Line);
         }
 
-        /// <summary>Pixels per unit. Text sizes are multiples of it.</summary>
+        /// <summary>Pixels per unit of width.</summary>
         public float Unit { get; }
+
+        /// <summary>Pixels per unit of height. Text sizes are multiples of it.</summary>
+        public float Line { get; }
 
         public Rect Title { get; }
 
@@ -52,13 +56,21 @@ namespace Swarm.Game
 
         public Rect Footer { get; }
 
-        public static StatsLayout Fit(Rect region) => new StatsLayout(region);
+        public static StatsLayout Fit(Rect region, float textScale) => new StatsLayout(region, textScale);
 
         /// <summary>The button that pauses, in the top right corner.</summary>
         public static Rect Button(Rect region)
         {
             float unit = Mathf.Min(region.width, region.height) / 100f;
             return new Rect(region.xMax - (13f * unit), region.y + (3f * unit), 10f * unit, 10f * unit);
+        }
+
+        /// <summary>Where a tap counts as on the button: larger, so it is at least 44 px on a small phone.</summary>
+        public static Rect ButtonTarget(Rect region)
+        {
+            Rect button = Button(region);
+            float extra = 0.2f * button.width;
+            return new Rect(button.x - extra, button.y - extra, button.width + (2f * extra), button.height + (2f * extra));
         }
 
         /// <summary>The part of the screen that a notch does not cover.</summary>

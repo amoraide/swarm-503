@@ -16,8 +16,8 @@ namespace Swarm.Game
         private const float HeadingSize = 4.8f;
 
         // Where the number columns end, as a share of the table width.
-        private const float HealthColumn = 0.64f;
-        private const float SpeedColumn = 0.81f;
+        private const float HealthColumn = 0.58f;
+        private const float SpeedColumn = 0.77f;
 
         // Indexed by EnemyKind.
         private static readonly string[] BugNames =
@@ -25,16 +25,20 @@ namespace Swarm.Game
             "Fast", "Tough", "Splitter", "Glitch", "Nest", "Laser", "Drone", "Armoured", "Boss",
         };
 
-        private readonly Palette palette;
+        private Palette palette;
+        private float textScale = 1f;
         private readonly List<(string Name, string Value)> player = new List<(string, string)>();
         private readonly List<(string Name, string Health, string Speed, string Damage)> bugs =
             new List<(string, string, string, string)>();
 
         private GUIStyle style;
 
-        public StatsPanel(Palette palette)
+        /// <summary>Changes the colours and text size, also while the screen is open.</summary>
+        public void Apply(Palette newPalette, float newTextScale)
         {
-            this.palette = palette;
+            palette = newPalette;
+            textScale = newTextScale;
+            style = null;
         }
 
         /// <summary>Reads the numbers. Call it when the game is paused.</summary>
@@ -81,11 +85,11 @@ namespace Swarm.Game
                 normal = { textColor = palette.Ink },
             };
 
-            StatsLayout layout = StatsLayout.Fit(region);
-            Label("Paused", layout.Title, 7f * layout.Unit, TextAnchor.MiddleCenter);
-            Label("Tap anywhere to keep playing", layout.Footer, 4.5f * layout.Unit, TextAnchor.MiddleCenter);
-            DrawPlayer(layout.Player, layout.Unit);
-            DrawBugs(layout.Bugs, layout.Unit);
+            StatsLayout layout = StatsLayout.Fit(region, textScale);
+            Label("Paused", layout.Title, 7f * layout.Line, TextAnchor.MiddleCenter);
+            Label("Tap anywhere to keep playing", layout.Footer, 4.5f * layout.Line, TextAnchor.MiddleCenter);
+            DrawPlayer(layout.Player, layout.Line);
+            DrawBugs(layout.Bugs, layout.Line);
         }
 
         private static string DamageText(World world, UpgradeKind weapon)
