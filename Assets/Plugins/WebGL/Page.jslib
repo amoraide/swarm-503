@@ -22,9 +22,22 @@ mergeInto(LibraryManager.library, {
     return code;
   },
 
-  // Shows the Settings button only while the game is stopped, so a thumb never hits it by accident.
-  SwarmOfferSettings: function (offered) {
+  // Shows the bar only while the game is stopped, so a thumb never hits it by accident. The page
+  // asks before leaving a round that can go on.
+  SwarmShowBar: function (shown, inRound) {
     var header = document.querySelector('header');
-    if (header) header.hidden = !offered;
+    header.hidden = !shown;
+    header.toggleAttribute('data-in-round', !!inRound);
+  },
+
+  // The game counts in pixels of its canvas, which are smaller than those of the page on a phone.
+  SwarmPixelRatio: function () {
+    var canvas = document.getElementById('game');
+    return canvas.clientWidth ? canvas.width / canvas.clientWidth : 1;
+  },
+
+  // Zero while the bar is hidden.
+  SwarmBarHeight: function () {
+    return document.querySelector('header').offsetHeight;
   }
 });

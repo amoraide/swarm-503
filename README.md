@@ -10,7 +10,7 @@ Drag anywhere to move, or use the arrow keys or WASD. Weapons fire on their own.
 
 Tap the button in the top right corner, or press P, to pause and see your numbers and those of every bug met so far. Tap anywhere to continue.
 
-While the game is paused or over, the Settings button in the other corner changes the theme, colour, text size, contrast and motion. The game follows your device until you choose, and shares your choices with my other sites.
+While the game is paused or over, a bar at the top leads to my other pages, and asks first if you would lose a round. Its Settings button changes the theme, colour, text size, contrast and motion. The game follows your device until you choose, and shares your choices with my other sites.
 
 The bugs get more numerous, faster, tougher and stronger until you die. Later ones teleport, launch drones, fire lasers or wear armour, and bosses come in rounds: one, then two, then three, each round a minute after the last boss died. The score is how long you last.
 
@@ -39,13 +39,14 @@ Add `?stress=500` to the address for 500 bugs at once, every weapon and no damag
 | `Assets/Scripts/Game` | Input, drawing and text |
 | `Assets/Editor` | Build, scene and preview commands |
 | `Assets/Tests/EditMode` | Tests of the rules |
-| `Assets/WebGLTemplates/Swarm` | The web page around the game, with the Settings panel |
-| `Assets/Plugins/WebGL` | How the game asks the page for the settings |
+| `Assets/WebGLTemplates/Swarm` | The web page around the game, with the bar and the Settings panel |
+| `Assets/Plugins/WebGL` | How the game reads the settings and shows the bar |
 | `Lint` | A project used only to run the analyzers |
 
 ## Design notes
 
 - `DesignSystem.cs`, `design-system.css` and `theme.js` are copies from my design system project. Change them there.
+- The bar is the same as on my other sites, so a change to its links belongs there too. It is hidden during play.
 - Settings is part of the web page, not drawn by the game, so it works like on my websites and adds almost nothing to the download.
 - Bug colours belong to the game. They must stay clear of every colour the player can choose, and `LookTests` checks that.
 - Less motion removes flashes and the growing blast wave, and fades the moving grid. It never changes the rules.

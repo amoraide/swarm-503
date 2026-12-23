@@ -15,15 +15,28 @@ namespace Swarm.Game
         /// <summary>The current look as one number, for <see cref="Look.FromPage"/>.</summary>
         public static int LookCode => SwarmLook();
 
-        /// <summary>Shows or hides the button that opens Settings.</summary>
-        public static void OfferSettings(bool offered) => SwarmOfferSettings(offered ? 1 : 0);
+        /// <summary>Canvas pixels for each pixel of the page.</summary>
+        public static float PixelRatio => SwarmPixelRatio();
+
+        /// <summary>The height of the bar in canvas pixels. Zero while it is hidden.</summary>
+        public static float BarHeight => SwarmBarHeight() * SwarmPixelRatio();
+
+        /// <summary>Shows or hides the bar with the links and the Settings button.</summary>
+        /// <param name="inRound">Whether leaving would lose a round, so that the page asks first.</param>
+        public static void ShowBar(bool shown, bool inRound) => SwarmShowBar(shown ? 1 : 0, inRound ? 1 : 0);
 
         // Defined in Assets/Plugins/WebGL/Page.jslib.
         [DllImport("__Internal")]
         private static extern int SwarmLook();
 
         [DllImport("__Internal")]
-        private static extern void SwarmOfferSettings(int offered);
+        private static extern void SwarmShowBar(int shown, int inRound);
+
+        [DllImport("__Internal")]
+        private static extern float SwarmPixelRatio();
+
+        [DllImport("__Internal")]
+        private static extern float SwarmBarHeight();
 #else
         // Every setting is missing, so each one has its normal choice.
         private const int NothingChosen = 0x7fff;
@@ -31,8 +44,15 @@ namespace Swarm.Game
         /// <summary>The current look as one number, for <see cref="Look.FromPage"/>.</summary>
         public static int LookCode => NothingChosen;
 
-        /// <summary>Shows or hides the button that opens Settings.</summary>
-        public static void OfferSettings(bool offered)
+        /// <summary>Canvas pixels for each pixel of the page.</summary>
+        public static float PixelRatio => 1f;
+
+        /// <summary>The height of the bar in canvas pixels. Zero while it is hidden.</summary>
+        public static float BarHeight => 0f;
+
+        /// <summary>Shows or hides the bar with the links and the Settings button.</summary>
+        /// <param name="inRound">Whether leaving would lose a round, so that the page asks first.</param>
+        public static void ShowBar(bool shown, bool inRound)
         {
             // There is no page in the editor.
         }

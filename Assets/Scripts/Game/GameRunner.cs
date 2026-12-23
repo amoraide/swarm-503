@@ -37,7 +37,8 @@ namespace Swarm.Game
         private bool isPaused;
         private int lookCode;
         private Look look;
-        private bool settingsOffered;
+        private bool barShown;
+        private bool barInRound;
 
         /// <summary>Prepares a round. Also used by the editor to render previews.</summary>
         public void Setup(Camera camera, Look look, int stressCount, uint seed)
@@ -134,7 +135,7 @@ namespace Swarm.Game
                 RecordRound();
             }
 
-            OfferSettings(isPaused || world.IsOver);
+            ShowBar(isPaused || world.IsOver, isPaused);
             Draw();
             hud.Update(world, bestSeconds, Time.unscaledDeltaTime);
         }
@@ -161,12 +162,13 @@ namespace Swarm.Game
             hud.Apply(palette, look.TextScale);
         }
 
-        private void OfferSettings(bool offered)
+        private void ShowBar(bool shown, bool inRound)
         {
-            if (offered != settingsOffered)
+            if (shown != barShown || inRound != barInRound)
             {
-                settingsOffered = offered;
-                BrowserPage.OfferSettings(offered);
+                barShown = shown;
+                barInRound = inRound;
+                BrowserPage.ShowBar(shown, inRound);
             }
         }
 
@@ -186,13 +188,16 @@ namespace Swarm.Game
                 return;
             }
 
-            bool onButton = input.Tapped && StatsLayout.ButtonTarget(StatsLayout.SafeRegion()).Contains(TapPoint());
+            bool onButton = input.Tapped && StatsLayout.ButtonTarget(PauseButton()).Contains(TapPoint());
             if (!world.IsOver && (onButton || PlayerInput.PauseKey))
             {
                 isPaused = true;
                 hud.OpenStats(world);
             }
         }
+
+        private Rect PauseButton() =>
+            StatsLayout.Button(StatsLayout.SafeRegion(), Screen.width, BrowserPage.PixelRatio, look.TextScale);
 
         // Input counts from the bottom of the screen, and the GUI from the top.
         private Vector2 TapPoint() => new Vector2(input.TapPosition.x, Screen.height - input.TapPosition.y);

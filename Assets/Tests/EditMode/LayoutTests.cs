@@ -34,7 +34,7 @@ public class LayoutTests
         for (int i = 0; i < Upgrades.MaxOffers; i++)
         {
             Assert.That(layout.At(layout.Card(i).center, Upgrades.MaxOffers), Is.EqualTo(i));
-            Assert.That(StatsLayout.ButtonTarget(region).Overlaps(layout.Card(i)), Is.False, $"card {i} and the pause button");
+            Assert.That(StatsLayout.ButtonTarget(PauseButton(region, textScale)).Overlaps(layout.Card(i)), Is.False, $"card {i} and the pause button");
         }
 
         Assert.That(layout.At(layout.Card(2).center, 2), Is.EqualTo(-1), "a card that is not offered");
@@ -51,8 +51,28 @@ public class LayoutTests
     }
 
     [Test]
-    public void PauseButtonIsLargeEnoughOnTheSmallestPhone() =>
-        Assert.That(StatsLayout.ButtonTarget(new Rect(0f, 0f, 320f, 568f)).height, Is.GreaterThanOrEqualTo(44f));
+    public void PauseButtonIsWholeAndLargeEnough(
+        [ValueSource(nameof(Regions))] Rect region,
+        [Values(0.75f, 0.875f, 1f, 1.15f, 1.3f)] float textScale)
+    {
+        Rect button = PauseButton(region, textScale);
+        Assert.That(button.height, Is.GreaterThanOrEqualTo(44f * PixelRatio(region)));
+        AssertApart(region, button);
+    }
+
+    [Test]
+    public void NothingIsPlacedUnderTheBar()
+    {
+        var region = new Rect(10f, 40f, 640f, 1000f);
+        Assert.That(StatsLayout.Below(region, 0f), Is.EqualTo(region));
+        Assert.That(StatsLayout.Below(region, 114f), Is.EqualTo(new Rect(10f, 114f, 640f, 926f)));
+    }
+
+    private static Rect PauseButton(Rect region, float textScale) =>
+        StatsLayout.Button(region, region.xMax, PixelRatio(region), textScale);
+
+    // What each screen in the list would have: the game never draws more than two pixels for one.
+    private static float PixelRatio(Rect region) => region.width == 900f ? 1f : 2f;
 
     private static void AssertApart(Rect region, params Rect[] parts)
     {

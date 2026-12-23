@@ -58,26 +58,41 @@ namespace Swarm.Game
 
         public static StatsLayout Fit(Rect region, float textScale) => new StatsLayout(region, textScale);
 
-        /// <summary>The button that pauses, in the top right corner.</summary>
-        public static Rect Button(Rect region)
+        /// <summary>
+        /// The button that pauses, in the top right corner. It has the size and place of the Settings
+        /// button, which takes over while the game is paused, so both follow the text size.
+        /// </summary>
+        /// <param name="region">The part of the screen that a notch does not cover.</param>
+        /// <param name="screenWidth">The width of the whole screen.</param>
+        /// <param name="pixel">Canvas pixels for each pixel of the page.</param>
+        /// <param name="textScale">The text size, where 1 is normal.</param>
+        public static Rect Button(Rect region, float screenWidth, float pixel, float textScale)
         {
-            float unit = Mathf.Min(region.width, region.height) / 100f;
-            return new Rect(region.xMax - (13f * unit), region.y + (3f * unit), 10f * unit, 10f * unit);
+            // The same rules as --tap, --bar and --side in design-system.css.
+            float grown = Mathf.Max(1f, textScale) * pixel;
+            float right = Mathf.Min(region.xMax, screenWidth - (20f * textScale * pixel));
+            return new Rect(right - (44f * grown), region.y + (6f * grown), 44f * grown, 44f * grown);
         }
 
-        /// <summary>Where a tap counts as on the button: larger, so it is at least 44 px on a small phone.</summary>
-        public static Rect ButtonTarget(Rect region)
+        /// <summary>Where a tap counts as on the button: slightly larger, for a thumb in a hurry.</summary>
+        public static Rect ButtonTarget(Rect button)
         {
-            Rect button = Button(region);
-            float extra = 0.2f * button.width;
+            float extra = button.width / 8f;
             return new Rect(button.x - extra, button.y - extra, button.width + (2f * extra), button.height + (2f * extra));
         }
 
-        /// <summary>The part of the screen that a notch does not cover.</summary>
+        /// <summary>The part of the screen that neither a notch nor the bar covers.</summary>
         public static Rect SafeRegion()
         {
             Rect safe = Screen.safeArea;
-            return new Rect(safe.x, Screen.height - safe.yMax, safe.width, safe.height);
+            return Below(new Rect(safe.x, Screen.height - safe.yMax, safe.width, safe.height), BrowserPage.BarHeight);
+        }
+
+        /// <summary>What is left of a region under a bar at the top of the screen.</summary>
+        public static Rect Below(Rect region, float bar)
+        {
+            region.yMin = Mathf.Max(region.yMin, bar);
+            return region;
         }
     }
 }
