@@ -61,6 +61,27 @@ public class LayoutTests
     }
 
     [Test]
+    public void BossMarkersStayClearOfTheClockAndPauseButton(
+        [ValueSource(nameof(Regions))] Rect region,
+        [Values(0.75f, 1f, 1.3f)] float textScale)
+    {
+        Rect button = PauseButton(region, textScale);
+        float shortSide = Mathf.Min(region.xMax, region.yMax);
+        Rect clear = StatsLayout.BelowHud(region, button, shortSide, textScale);
+        Assert.That(clear.yMin, Is.GreaterThanOrEqualTo(button.yMax));
+        Assert.That(clear.yMin, Is.GreaterThan(region.y + (0.09f * shortSide * textScale)));
+
+        // The player is in the middle of the screen, and markers need room around it.
+        var screen = new Vector2(region.xMax, region.yMax);
+        Assert.That(clear.yMin, Is.LessThan(screen.y * 0.35f));
+        var halfView = new Vector2(7f, 7f * screen.y / screen.x);
+        Rect world = StatsLayout.InWorld(clear, screen, halfView);
+        Assert.That(world.yMax, Is.LessThan(halfView.y), "the top of the screen is the top of the world");
+        Assert.That(world.yMin, Is.EqualTo(-halfView.y).Within(0.001f));
+        Assert.That(world.Contains(Vector2.zero), Is.True);
+    }
+
+    [Test]
     public void NothingIsPlacedUnderTheBar()
     {
         var region = new Rect(10f, 40f, 640f, 1000f);

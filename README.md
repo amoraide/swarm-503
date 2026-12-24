@@ -15,7 +15,7 @@ Upgrades never run out. After level 5 a weapon evolves, and you choose its form 
 | Sword | Greatsword (strong), polearm (long and slow) or dagger (short and fast). Starts again with one blade |
 | Fireball | Meteor (explodes) or scatterfire (many small shots) |
 | Blast | Nova (wide) or pulse (often) |
-| Lightning | Chain lightning (many bugs) or thunderbolt (the toughest bugs) |
+| Lightning | Chain lightning (many bugs) or thunderbolt (the toughest bugs). Strikes with several bolts at once |
 | Drones | Swarmlings (many) or gunships (heavy) |
 
 Evolved weapons glow at level 10 and burn at level 14. After that, only their damage keeps growing.
@@ -24,7 +24,7 @@ Tap the button in the top right corner, or press P, to pause and see your number
 
 While the game is paused or over, a bar at the top leads to my other pages, and asks first if you would lose a round. Its Settings button changes the theme, colour, text size, contrast and motion. The game follows your device until you choose, and shares your choices with my other sites.
 
-The bugs get more numerous, faster, tougher and stronger until you die. Later ones teleport, launch drones, fire lasers, wear armour, explode, drop mines or shoot from far away, and bosses come in rounds: one, then two, then three, each round a minute after the last boss died. The score is how long you last.
+The bugs get more numerous, faster, tougher and stronger until you die. Later ones teleport, launch drones, fire lasers, wear armour, explode, drop mines, soak up hits as slow brutes or shoot from far away. Bosses come in rounds: one, then two, then three at most, each round 45 seconds after the last boss died. A hollow triangle at the edge of the screen points to where a boss will arrive, three seconds ahead, and never in front of the way you are moving when it appears. A filled one points to a boss out of view. The score is how long you last.
 
 ## Commands
 

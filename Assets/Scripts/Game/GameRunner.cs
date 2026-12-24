@@ -136,8 +136,18 @@ namespace Swarm.Game
             }
 
             ShowBar(isPaused || world.IsOver, isPaused);
+            worldRenderer.MarkerArea = MarkerArea();
             Draw();
             hud.Update(world, bestSeconds, Time.unscaledDeltaTime);
+        }
+
+        private Rect MarkerArea()
+        {
+            var screen = new Vector2(Screen.width, Screen.height);
+            Rect region = StatsLayout.SafeRegion();
+            Rect button = StatsLayout.Button(region, screen.x, BrowserPage.PixelRatio, look.TextScale);
+            Rect clear = StatsLayout.BelowHud(region, button, Mathf.Min(screen.x, screen.y), look.TextScale);
+            return StatsLayout.InWorld(clear, screen, halfView);
         }
 
         private void OnGUI() => hud.Draw(world, isPaused);

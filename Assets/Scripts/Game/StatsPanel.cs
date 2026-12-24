@@ -11,7 +11,7 @@ namespace Swarm.Game
     /// </summary>
     public sealed class StatsPanel
     {
-        private const float RowHeight = 4.6f;
+        private const float RowHeight = 4.3f;
         private const float TextSize = 4f;
         private const float HeadingSize = 4.8f;
 
@@ -22,7 +22,7 @@ namespace Swarm.Game
         // Indexed by EnemyKind.
         private static readonly string[] BugNames =
         {
-            "Fast", "Tough", "Splitter", "Glitch", "Nest", "Laser", "Drone", "Armoured", "Exploder", "Miner", "Cannon", "Boss",
+            "Fast", "Tough", "Splitter", "Glitch", "Nest", "Laser", "Drone", "Armoured", "Exploder", "Miner", "Cannon", "Brute", "Boss",
         };
 
         private Palette palette;

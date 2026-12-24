@@ -125,33 +125,166 @@ public class EnemyPowerTests
     }
 
     [Test]
-    public void EachBossRoundHasOneMoreAndWaitsForTheLastKill()
+    public void BossRoundsGrowToThreeAndWaitForTheLastKill()
     {
         World world = WorldWith(EnemyKind.Tough, 12f);
-        world.StepBoss(59f);
+        world.StepBoss(74f);
         Assert.That(CountBosses(world), Is.Zero);
         world.StepBoss(1.1f);
         Assert.That(CountBosses(world), Is.EqualTo(1));
 
-        world.StepBoss(300f);
-        Assert.That(CountBosses(world), Is.EqualTo(1));
-
-        for (int round = 2; round <= 4; round++)
+        foreach (int next in new[] { 2, 3, 3 })
         {
+            int before = CountBosses(world);
             while (CountBosses(world) > 0)
             {
                 // The wait must not run while any boss is left.
                 world.StepBoss(300f);
-                Assert.That(CountBosses(world), Is.LessThan(round));
-                world.DamageEnemy(Array.IndexOf(world.Kinds, EnemyKind.Boss), 100000f);
+                Assert.That(CountBosses(world), Is.LessThanOrEqualTo(before));
+                world.EnemyHealth[Array.IndexOf(world.Kinds, EnemyKind.Boss, 0, world.Count)] = 0f;
                 Step(world, 0f);
             }
 
-            world.StepBoss(59f);
+            world.StepBoss(44f);
             Assert.That(CountBosses(world), Is.Zero);
             world.StepBoss(1.1f);
-            Assert.That(CountBosses(world), Is.EqualTo(round));
+            Assert.That(CountBosses(world), Is.EqualTo(next));
         }
+    }
+
+    [Test]
+    public void BossesAreAnnouncedAndArriveWhereTheWarningPoints()
+    {
+        var world = new World(2);
+        world.StepBoss(75f - World.BossWarningSeconds - 0.1f);
+        Assert.That(world.BossesComing, Is.Zero);
+        world.StepBoss(0.2f);
+        Assert.That(world.BossesComing, Is.EqualTo(1));
+        Assert.That(CountBosses(world), Is.Zero);
+        float bearing = world.BossBearing(0);
+
+        world.StepBoss(World.BossWarningSeconds);
+        Assert.That(world.BossesComing, Is.Zero);
+        Assert.That(CountBosses(world), Is.EqualTo(1));
+        Assert.That(world.DistanceToPlayer(0), Is.EqualTo(world.SpawnRadius).Within(0.01f));
+        Assert.That(world.X[0], Is.EqualTo(MathF.Cos(bearing) * world.SpawnRadius).Within(0.01f));
+        Assert.That(world.Y[0], Is.EqualTo(MathF.Sin(bearing) * world.SpawnRadius).Within(0.01f));
+    }
+
+    [Test]
+    public void BossesNeverArriveAheadOfAMovingPlayer()
+    {
+        for (uint seed = 1; seed <= 200; seed++)
+        {
+            var world = new World(seed);
+            for (int round = 1; round <= 3; round++)
+            {
+                world.Step(Dt, 0f, 1f, spawn: false);
+
+                // A thumb lifted at the moment of the warning still counts as moving.
+                world.Step(Dt, 0f, 0f, spawn: false);
+                world.StepBoss(300f);
+                Assert.That(CountBosses(world), Is.EqualTo(round));
+                for (int i = 0; i < world.Count; i++)
+                {
+                    // Ahead is a quarter circle around the way the player moves.
+                    float ahead = (world.Y[i] - world.PlayerY) / world.DistanceToPlayer(i);
+                    Assert.That(ahead, Is.LessThan(0.7f), $"seed {seed}, round {round}");
+                    world.EnemyHealth[i] = 0f;
+                }
+
+                world.Step(Dt, 0f, 1f, spawn: false);
+            }
+        }
+    }
+
+    [Test]
+    public void AnOutrunBossStaysBehindThePlayer()
+    {
+        World world = WorldWith(EnemyKind.Boss, 0f);
+        world.Place(0, 0f, -world.SpawnRadius * 1.6f);
+        Step(world, 1f);
+        Assert.That(world.DistanceToPlayer(0), Is.EqualTo(world.SpawnRadius).Within(0.01f));
+        Assert.That(world.Y[0], Is.LessThan(-world.SpawnRadius * 0.9f));
+    }
+
+    [Test]
+    public void ABossIsAlwaysSlowerThanThePlayer()
+    {
+        World world = WorldWith(EnemyKind.Tough, 12f);
+        world.Step(3600f, 0f, 0f, spawn: false);
+        Assert.That(world.SpeedOf(EnemyKind.Boss), Is.LessThan(World.PlayerSpeed));
+    }
+
+    [TestCase(EnemyKind.Boss, 8)]
+    [TestCase(EnemyKind.Brute, 3)]
+    public void HugeHitsCannotKillBigBugsAtOnce(EnemyKind kind, int leastSeconds)
+    {
+        // Far enough that it dies before it can end the round.
+        World world = WorldWith(kind, 24f);
+        int steps = 0;
+        while (world.Count > 0)
+        {
+            world.DamageEnemy(0, 1e6f);
+            Step(world, 0f);
+            steps++;
+            Assert.That(steps, Is.LessThan(60 * 20));
+        }
+
+        Assert.That(steps * Dt, Is.GreaterThan(leastSeconds - 1.1f));
+    }
+
+    [TestCase(EnemyKind.Boss)]
+    [TestCase(EnemyKind.Brute)]
+    public void ABigBugLeftAloneDoesNotSaveUpDamageToTake(EnemyKind kind)
+    {
+        World world = WorldWith(kind, 24f);
+        for (int i = 0; i < 60 * 3; i++)
+        {
+            Step(world, 0f);
+        }
+
+        float before = world.EnemyHealth[0];
+        world.DamageEnemy(0, 1e6f);
+        float most = world.EnemyMaxHealth[0] * EnemyStats.MostLossPerSecond(kind);
+        Assert.That(before - world.EnemyHealth[0], Is.EqualTo(most).Within(most * 0.001f));
+    }
+
+    [Test]
+    public void AStressTestShowsEveryKindAndItsBosses()
+    {
+        var world = new World(1, stressCount: World.MaxEnemies);
+        for (int i = 0; i < 60 * 4; i++)
+        {
+            world.Step(Dt, 0f, 0f);
+        }
+
+        Assert.That(CountBosses(world), Is.Positive);
+        Assert.That(Array.IndexOf(world.Kinds, EnemyKind.Brute, 0, world.Count), Is.Not.Negative);
+        Assert.That(Array.IndexOf(world.Kinds, EnemyKind.Cannon, 0, world.Count), Is.Not.Negative);
+    }
+
+    [Test]
+    public void ALaserThatHasTakenAimFiresAndCanDieAfterwards()
+    {
+        World world = WorldWith(EnemyKind.Laser, 6f);
+        while (!world.Powers.IsAiming(0))
+        {
+            Step(world, 0f);
+        }
+
+        float health = world.Health;
+        bool fired = false;
+        for (int i = 0; i < 60 * 3 && world.Count > 0; i++)
+        {
+            fired |= world.Powers.IsFiring(0);
+            world.DamageEnemy(0, 1e6f);
+            Step(world, 0f);
+        }
+
+        Assert.That(fired, Is.True);
+        Assert.That(world.Health, Is.LessThan(health));
+        Assert.That(world.Count, Is.Zero);
     }
 
     [Test]

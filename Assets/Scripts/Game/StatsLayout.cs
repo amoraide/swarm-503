@@ -10,8 +10,8 @@ namespace Swarm.Game
     {
         // Sizes in units for normal text, with room for every weapon and every kind of bug.
         private const float TableWidth = 88f;
-        private const float PlayerHeight = 51f;
-        private const float BugsHeight = 64.6f;
+        private const float PlayerHeight = 47.7f;
+        private const float BugsHeight = 64.7f;
         private const float TitleHeight = 13f;
         private const float FooterHeight = 11f;
         private const float Gap = 5f;
@@ -86,6 +86,26 @@ namespace Swarm.Game
         {
             Rect safe = Screen.safeArea;
             return Below(new Rect(safe.x, Screen.height - safe.yMax, safe.width, safe.height), BrowserPage.BarHeight);
+        }
+
+        /// <summary>What is left of a region under the clock and the pause button.</summary>
+        /// <param name="shortSide">The short side of the whole screen.</param>
+        public static Rect BelowHud(Rect region, Rect button, float shortSide, float textScale)
+        {
+            // Two lines of text, as Hud.Draw places them, with room for their line height.
+            float textHeight = (4f + (12f * textScale)) * shortSide / 100f;
+            return Below(region, Mathf.Max(button.yMax, region.y + textHeight));
+        }
+
+        /// <summary>A part of the screen, measured from the top left, in world units around the player.</summary>
+        public static Rect InWorld(Rect area, Vector2 screen, Vector2 halfView)
+        {
+            Vector2 scale = 2f * halfView / screen;
+            return Rect.MinMaxRect(
+                (area.xMin * scale.x) - halfView.x,
+                halfView.y - (area.yMax * scale.y),
+                (area.xMax * scale.x) - halfView.x,
+                halfView.y - (area.yMin * scale.y));
         }
 
         /// <summary>What is left of a region under a bar at the top of the screen.</summary>

@@ -31,17 +31,20 @@ namespace Swarm.Simulation
         /// <summary>Keeps far away and fires slow, heavy shots.</summary>
         Cannon,
 
-        /// <summary>One comes after a minute. Each later boss round has one more, a minute after the last boss dies.</summary>
+        /// <summary>Large and slow, with so much health that no weapon kills it at once.</summary>
+        Brute,
+
+        /// <summary>Comes in rounds: one, then two, then three. See <see cref="World.StepBoss"/>.</summary>
         Boss,
     }
 
     /// <summary>Balance numbers for each enemy kind.</summary>
     public static class EnemyStats
     {
-        private static readonly float[] Speeds = { 3.4f, 1.7f, 2.1f, 1.8f, 1.6f, 1.9f, 3.4f, 1.6f, 3.0f, 2.8f, 1.7f, 3.5f };
-        private static readonly float[] Radii = { 0.30f, 0.55f, 0.40f, 0.36f, 0.58f, 0.42f, 0.20f, 0.52f, 0.38f, 0.40f, 0.55f, 1.10f };
-        private static readonly float[] Healths = { 10f, 40f, 22f, 18f, 60f, 30f, 5f, 90f, 20f, 35f, 55f, 350f };
-        private static readonly int[] Points = { 1, 3, 2, 3, 6, 5, 0, 8, 4, 5, 6, 40 };
+        private static readonly float[] Speeds = { 3.4f, 1.7f, 2.1f, 1.8f, 1.6f, 1.9f, 3.4f, 1.6f, 3.0f, 2.8f, 1.7f, 2.0f, 3.5f };
+        private static readonly float[] Radii = { 0.30f, 0.55f, 0.40f, 0.36f, 0.58f, 0.42f, 0.20f, 0.52f, 0.38f, 0.40f, 0.55f, 0.60f, 1.10f };
+        private static readonly float[] Healths = { 10f, 40f, 22f, 18f, 60f, 30f, 5f, 90f, 20f, 35f, 55f, 160f, 350f };
+        private static readonly int[] Points = { 1, 3, 2, 3, 6, 5, 0, 8, 4, 5, 6, 12, 40 };
 
         /// <summary>World units per second.</summary>
         public static float Speed(EnemyKind kind) => Speeds[(int)kind];
@@ -51,6 +54,17 @@ namespace Swarm.Simulation
 
         /// <summary>Health at the start of a round.</summary>
         public static float Health(EnemyKind kind) => Healths[(int)kind];
+
+        /// <summary>
+        /// The largest share of all its health that a bug can lose in a second, or 0 without a
+        /// limit. It keeps big bugs a threat to the strongest builds and changes nothing for weak ones.
+        /// </summary>
+        public static float MostLossPerSecond(EnemyKind kind) => kind switch
+        {
+            EnemyKind.Brute => 0.3f,
+            EnemyKind.Boss => 0.12f,
+            _ => 0f,
+        };
 
         /// <summary>Points for a kill.</summary>
         public static int PointsFor(EnemyKind kind) => Points[(int)kind];

@@ -34,7 +34,9 @@ namespace Swarm.Simulation
         // limit would hurt the frame rate, and much faster ones could not be dodged, so after
         // those limits only health and damage keep growing.
         private const int StartingEnemies = 10;
-        private const float ExtraEnemiesPerMinute = 110f;
+        private const float ExtraEnemiesPerMinute = 60f;
+        private const float CrowdFromMinutes = 3.5f;
+        private const float CrowdEnemiesPerMinute = 110f;
         private const int EnemyLimit = 400;
         private const float StartingSpawnRate = 3f;
         private const float ExtraSpawnRatePerMinute = 6f;
@@ -59,17 +61,25 @@ namespace Swarm.Simulation
         private const int MaxGlitches = 10;
         private const int MaxNests = 4;
         private const int MaxLasers = 4;
-        private const int MostLasers = 8;
+        private const int MostLasers = 12;
         private const float ArmouredFromSeconds = 90f;
         private const int MaxArmoured = 6;
         private const float ExploderFromSeconds = 100f;
         private const int MaxExploders = 6;
         private const float MinerFromSeconds = 125f;
         private const int MaxMiners = 3;
+
+        // More could fill all places for mines.
+        private const int MostMiners = 5;
         private const float CannonFromSeconds = 150f;
 
-        // Bugs that shoot become more common, because fast blades keep all others away.
-        private const int MostCannons = 9;
+        private const int MostCannons = 14;
+        private const float BruteFromSeconds = 170f;
+        private const int MostBrutes = 14;
+
+        // From weak bugs to dangerous ones: the mix changes evenly between these times.
+        private const float ShiftFromMinutes = 2f;
+        private const float ShiftMinutes = 3f;
 
         // An armoured bug's last share of health is what is left when the armour breaks.
         private const float UnarmouredShare = 0.35f;
@@ -79,8 +89,20 @@ namespace Swarm.Simulation
         private const float ExploderDamageFactor = 2.5f;
         private const float MineDamageFactor = 2f;
         private const float ShotDamageFactor = 2f;
-        private const float SecondsBetweenBosses = 60f;
+        private const float BruteDamageFactor = 2f;
+        private const float FirstBossSeconds = 75f;
+        private const float SecondsBetweenBosses = 45f;
         private const float BossDamageFactor = 3f;
+        private const int MostBosses = 3;
+        private const float StressMinutes = 10f;
+
+        // Bosses of one round arrive this far apart, in radians, and at most this far from straight
+        // behind the player. The outer two of three stay beside or behind, so ahead is always free.
+        private const float BossSpread = 0.6f;
+        private const float BossSideways = 0.9f;
+
+        // Always slower than the player, because a boss can no longer be killed before it arrives.
+        private const float BossSpeedFactorLimit = 1.14f;
 
         // Heavy hitters bounce back after touching the player, which gives a chance to escape.
         private const float HeavyBounce = 1.5f;
@@ -122,10 +144,17 @@ namespace Swarm.Simulation
         private readonly SpatialGrid grid = new SpatialGrid(MaxEnemies);
         private readonly int stressCount;
         private readonly bool[] met = new bool[(int)EnemyKind.Boss + 1];
+
+        // Health that each bug can still lose now, for kinds that cannot lose it all at once.
+        private readonly float[] lossLeft = new float[MaxEnemies];
         private RandomSource random;
         private float hitCooldownLeft;
-        private float untilBoss = SecondsBetweenBosses;
+        private float untilBoss = FirstBossSeconds;
         private int bossRounds;
+        private int bossesComing;
+        private float bossBearing;
+        private float headingX;
+        private float headingY;
         private float spawnCredit = StartingEnemies;
 
         /// <param name="seed">The same seed and input replay the same round.</param>
@@ -136,7 +165,7 @@ namespace Swarm.Simulation
         public World(uint seed, int stressCount = 0)
         {
             random = new RandomSource(seed);
-            this.stressCount = Math.Clamp(stressCount, 0, MaxEnemies);
+            this.stressCount = Math.Clamp(stressCount, 0, MaxEnemies - MostBosses);
             Arsenal = new Arsenal(this);
             Powers = new EnemyPowers(this);
             Hazards = new EnemyHazards(this);
@@ -203,6 +232,12 @@ namespace Swarm.Simulation
         /// <summary>Share of each hit that still hurts the player, from 1 down to 0.5.</summary>
         public float DamageTaken => 1f - (ArmourPerUpgrade * Upgrades.LevelOf(UpgradeKind.Armour));
 
+        /// <summary>Seconds between the warning for a boss round and its arrival.</summary>
+        public const float BossWarningSeconds = 3f;
+
+        /// <summary>How many bosses are about to arrive. Zero until the warning starts.</summary>
+        public int BossesComing => bossesComing;
+
         /// <summary>True for a moment after the player is hurt.</summary>
         public bool IsHurt => hitCooldownLeft > HitCooldown - 0.15f;
 
@@ -242,7 +277,11 @@ namespace Swarm.Simulation
 
         private int TargetCount => stressCount > 0
             ? stressCount
-            : (int)Math.Min(EnemyLimit, StartingEnemies + (ExtraEnemiesPerMinute * Minutes));
+            : (int)Math.Min(EnemyLimit, StartingEnemies + (ExtraEnemiesPerMinute * Minutes)
+                + (CrowdEnemiesPerMinute * Math.Max(0f, Minutes - CrowdFromMinutes)));
+
+        /// <summary>The direction from the player, in radians, in which a coming boss will arrive.</summary>
+        public float BossBearing(int boss) => bossBearing + ((boss - ((bossesComing - 1) / 2f)) * BossSpread);
 
         /// <summary>True once a bug of this kind has appeared in this round.</summary>
         public bool HasMet(EnemyKind kind) => met[(int)kind];
@@ -255,7 +294,8 @@ namespace Swarm.Simulation
 
         /// <summary>World units per second now.</summary>
         public float SpeedOf(EnemyKind kind, bool armourBroken = false) =>
-            EnemyStats.Speed(kind) * SpeedFactor * (armourBroken ? BrokenArmourSpeedFactor : 1f);
+            EnemyStats.Speed(kind) * (armourBroken ? BrokenArmourSpeedFactor : 1f)
+            * (kind == EnemyKind.Boss ? Math.Min(BossSpeedFactorLimit, SpeedFactor) : SpeedFactor);
 
         /// <summary>Health that the player loses to one hit now.</summary>
         public float DamageOf(EnemyKind kind, bool armourBroken = false) =>
@@ -273,7 +313,8 @@ namespace Swarm.Simulation
             EnemyHealth[Count] = EnemyMaxHealth[Count] = HealthOf(kind);
             met[(int)kind] = true;
             EnemyFlash[Count] = 0f;
-            Powers.Reset(Count);
+            lossLeft[Count] = EnemyMaxHealth[Count] * EnemyStats.MostLossPerSecond(kind);
+            Powers.Begin(Count);
             Place(Count, x, y);
             Count++;
         }
@@ -401,16 +442,25 @@ namespace Swarm.Simulation
 
         internal void DamageEnemy(int enemy, float amount)
         {
+            if (EnemyStats.MostLossPerSecond(Kinds[enemy]) > 0f)
+            {
+                amount = Math.Min(amount, lossLeft[enemy]);
+                lossLeft[enemy] -= amount;
+            }
+
             // One big hit breaks the armour but does not also kill, so the fast phase always comes.
             // Just below the limit, because rounding could otherwise leave the armour on.
-            float floor = HasArmour(enemy) ? EnemyMaxHealth[enemy] * UnarmouredShare * 0.99f : float.MinValue;
+            // A laser that has taken aim always fires, so killing it is no way out of the beam.
+            float floor = HasArmour(enemy) ? EnemyMaxHealth[enemy] * UnarmouredShare * 0.99f
+                : Powers.IsAiming(enemy) ? Tiny
+                : float.MinValue;
             EnemyHealth[enemy] = Math.Max(floor, EnemyHealth[enemy] - amount);
             EnemyFlash[enemy] = FlashSeconds;
         }
 
         /// <summary>
-        /// Sends the next boss round when it is due: one boss, then two, then three. The wait only
-        /// runs while no boss lives.
+        /// Sends the next boss round when it is due: one boss, then two, then three every time. The
+        /// wait only runs while no boss lives. The directions are fixed when the warning starts.
         /// </summary>
         internal void StepBoss(float dt)
         {
@@ -420,19 +470,39 @@ namespace Swarm.Simulation
             }
 
             untilBoss -= dt;
-            if (untilBoss > 0f || Count + bossRounds >= MaxEnemies)
+            if (untilBoss > BossWarningSeconds)
             {
                 return;
             }
 
-            bossRounds++;
-            for (int i = 0; i < bossRounds; i++)
+            if (bossesComing == 0)
             {
-                Spawn(EnemyKind.Boss, 0f, 0f);
-                PlaceOnRing(Count - 1);
+                WarnOfBosses();
             }
 
+            if (untilBoss > 0f || Count + bossesComing > MaxEnemies)
+            {
+                return;
+            }
+
+            for (int i = 0; i < bossesComing; i++)
+            {
+                Spawn(EnemyKind.Boss, 0f, 0f);
+                PlaceOnRing(Count - 1, BossBearing(i));
+            }
+
+            bossesComing = 0;
             untilBoss = SecondsBetweenBosses;
+        }
+
+        private void WarnOfBosses()
+        {
+            bossRounds = Math.Min(MostBosses, bossRounds + 1);
+            bossesComing = bossRounds;
+            bool hasMoved = Length(headingX, headingY) > Tiny;
+            bossBearing = hasMoved
+                ? MathF.Atan2(-headingY, -headingX) + (((random.Next() * 2f) - 1f) * BossSideways)
+                : random.Next() * 2f * MathF.PI;
         }
 
         /// <summary>Moves a bug straight away from the player.</summary>
@@ -475,6 +545,7 @@ namespace Swarm.Simulation
             EnemyKind.Exploder => ExploderDamageFactor,
             EnemyKind.Miner => MineDamageFactor,
             EnemyKind.Cannon => ShotDamageFactor,
+            EnemyKind.Brute => BruteDamageFactor,
             _ => armourBroken ? BrokenArmourDamageFactor : 1f,
         };
 
@@ -515,6 +586,7 @@ namespace Swarm.Simulation
             EnemyHealth[enemy] = EnemyHealth[Count];
             EnemyMaxHealth[enemy] = EnemyMaxHealth[Count];
             EnemyFlash[enemy] = EnemyFlash[Count];
+            lossLeft[enemy] = lossLeft[Count];
             Powers.Move(Count, enemy);
         }
 
@@ -523,6 +595,13 @@ namespace Swarm.Simulation
             float scale = PlayerMoveSpeed * dt / Math.Max(1f, Length(moveX, moveY));
             PreviousPlayerX = PlayerX;
             PreviousPlayerY = PlayerY;
+            if (Length(moveX, moveY) > Tiny)
+            {
+                // Kept while the player rests: a thumb lifted for a moment is still going the same way.
+                headingX = moveX;
+                headingY = moveY;
+            }
+
             PlayerX += moveX * scale;
             PlayerY += moveY * scale;
         }
@@ -541,52 +620,74 @@ namespace Swarm.Simulation
             }
         }
 
-        // Special bugs join one by one, so that each can be learned before the next arrives.
+        // Special bugs join one by one, so that each can be learned before the next arrives. Later
+        // the weak bugs make way for those that shoot or survive a hit, because a strong build
+        // keeps all others away.
         private EnemyKind RandomKind()
         {
-            bool all = stressCount > 0;
-            float special = random.Next();
-            if (special < 0.08f && (all || Elapsed > GlitchFromSeconds) && CountOf(EnemyKind.Glitch) < MaxGlitches)
-            {
-                return EnemyKind.Glitch;
-            }
+            // A stress test shows the late mix at once, since that is the hardest to draw.
+            float minutes = stressCount > 0 ? StressMinutes : Minutes;
+            float shift = Math.Clamp((minutes - ShiftFromMinutes) / ShiftMinutes, 0f, 1f);
 
-            if (special > 0.96f && (all || Elapsed > NestFromSeconds) && CountOf(EnemyKind.Nest) < MaxNests)
-            {
-                return EnemyKind.Nest;
-            }
-
-            if (special > 0.91f && (all || Elapsed > LaserFromSeconds) && CountOf(EnemyKind.Laser) < Math.Min(MostLasers, MaxLasers + (int)(Minutes / 2f)))
+            // Each special bug has a slice of the roll, and later the slices are wider.
+            float roll = random.Next() / (1f + shift);
+            if (Takes(ref roll, 0.05f) && CanJoin(EnemyKind.Laser, LaserFromSeconds, Math.Min(MostLasers, MaxLasers + (int)(shift * 8f))))
             {
                 return EnemyKind.Laser;
             }
 
-            if (special > 0.85f && (all || Elapsed > ArmouredFromSeconds) && CountOf(EnemyKind.Armoured) < MaxArmoured)
-            {
-                return EnemyKind.Armoured;
-            }
-
-            if (special > 0.80f && (all || Elapsed > ExploderFromSeconds) && CountOf(EnemyKind.Exploder) < MaxExploders)
-            {
-                return EnemyKind.Exploder;
-            }
-
-            if (special > 0.77f && (all || Elapsed > MinerFromSeconds) && CountOf(EnemyKind.Miner) < MaxMiners)
-            {
-                return EnemyKind.Miner;
-            }
-
-            if (special > 0.72f && (all || Elapsed > CannonFromSeconds)
-                && CountOf(EnemyKind.Cannon) < Math.Min(MostCannons, (int)Minutes + 1))
+            if (Takes(ref roll, 0.05f) && CanJoin(EnemyKind.Cannon, CannonFromSeconds, Math.Min(MostCannons, (int)(minutes * 2.2f))))
             {
                 return EnemyKind.Cannon;
             }
 
-            float roll = random.Next();
-            return roll < 0.5f ? EnemyKind.Fast
-                : roll < 0.75f ? EnemyKind.Tough
+            if (Takes(ref roll, 0.03f) && CanJoin(EnemyKind.Miner, MinerFromSeconds, MaxMiners + (int)(shift * (MostMiners - MaxMiners))))
+            {
+                return EnemyKind.Miner;
+            }
+
+            if (Takes(ref roll, 0.04f) && CanJoin(EnemyKind.Nest, NestFromSeconds, MaxNests))
+            {
+                return EnemyKind.Nest;
+            }
+
+            if (Takes(ref roll, 0.04f) && CanJoin(EnemyKind.Brute, BruteFromSeconds, Math.Min(MostBrutes, (int)(minutes * 2f) - 3)))
+            {
+                return EnemyKind.Brute;
+            }
+
+            if (Takes(ref roll, 0.06f) && CanJoin(EnemyKind.Armoured, ArmouredFromSeconds, MaxArmoured))
+            {
+                return EnemyKind.Armoured;
+            }
+
+            if (Takes(ref roll, 0.05f) && CanJoin(EnemyKind.Exploder, ExploderFromSeconds, MaxExploders))
+            {
+                return EnemyKind.Exploder;
+            }
+
+            if (Takes(ref roll, 0.08f) && CanJoin(EnemyKind.Glitch, GlitchFromSeconds, MaxGlitches))
+            {
+                return EnemyKind.Glitch;
+            }
+
+            float crowd = random.Next();
+            float fast = 0.5f - (0.25f * shift);
+            return crowd < fast ? EnemyKind.Fast
+                : crowd < 0.75f ? EnemyKind.Tough
                 : EnemyKind.Splitter;
         }
+
+        // Moves the roll past a slice, and tells whether it fell inside.
+        private static bool Takes(ref float roll, float slice)
+        {
+            bool inside = roll >= 0f && roll < slice;
+            roll -= slice;
+            return inside;
+        }
+
+        private bool CanJoin(EnemyKind kind, float fromSeconds, int most) =>
+            (stressCount > 0 || Elapsed > fromSeconds) && CountOf(kind) < most;
 
         private int CountOf(EnemyKind kind)
         {
@@ -599,9 +700,10 @@ namespace Swarm.Simulation
             return count;
         }
 
-        private void PlaceOnRing(int enemy)
+        private void PlaceOnRing(int enemy) => PlaceOnRing(enemy, random.Next() * 2f * MathF.PI);
+
+        private void PlaceOnRing(int enemy, float angle)
         {
-            float angle = random.Next() * 2f * MathF.PI;
             Place(
                 enemy,
                 PlayerX + (MathF.Cos(angle) * SpawnRadius),
@@ -616,10 +718,17 @@ namespace Swarm.Simulation
                 PreviousX[i] = X[i];
                 PreviousY[i] = Y[i];
                 EnemyFlash[i] -= dt;
+                float mostLoss = EnemyMaxHealth[i] * EnemyStats.MostLossPerSecond(Kinds[i]);
+                lossLeft[i] = Math.Min(mostLoss, lossLeft[i] + (mostLoss * dt));
                 float dx = PlayerX - X[i];
                 float dy = PlayerY - Y[i];
                 float distance = Length(dx, dy);
-                if (distance > leash)
+                if (distance > leash && Kinds[i] == EnemyKind.Boss)
+                {
+                    // Outrunning a boss must not make it jump ahead of the player.
+                    PlaceOnRing(i, MathF.Atan2(-dy, -dx));
+                }
+                else if (distance > leash)
                 {
                     PlaceOnRing(i);
                 }

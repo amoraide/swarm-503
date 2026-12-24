@@ -25,6 +25,9 @@ namespace Swarm.Simulation
         private const float FuseDistance = 1.9f;
         private const float FuseSeconds = 0.75f;
 
+        // Bugs arrive partly charged, or strong weapons would kill them before they ever did anything.
+        private const float FirstCycleShare = 0.4f;
+
         // Powers only charge this close to the player, so nothing happens out of sight.
         private const float ChargeDistance = 7f;
 
@@ -82,7 +85,12 @@ namespace Swarm.Simulation
         internal bool Circles(int enemy, float distance) =>
             world.Kinds[enemy] == EnemyKind.Miner && distance < MinerDistance;
 
-        internal void Reset(int enemy) => secondsLeft[enemy] = CycleSeconds(world.Kinds[enemy]);
+        /// <summary>Starts the first countdown of a new bug.</summary>
+        internal void Begin(int enemy)
+        {
+            EnemyKind kind = world.Kinds[enemy];
+            secondsLeft[enemy] = CycleSeconds(kind) * (kind == EnemyKind.Exploder ? 1f : FirstCycleShare);
+        }
 
         /// <summary>Moves the state of one bug to another index.</summary>
         internal void Move(int from, int to)
@@ -122,7 +130,7 @@ namespace Swarm.Simulation
                     continue;
                 }
 
-                Reset(i);
+                secondsLeft[i] = CycleSeconds(kind);
                 if (kind == EnemyKind.Nest)
                 {
                     Launch(i);

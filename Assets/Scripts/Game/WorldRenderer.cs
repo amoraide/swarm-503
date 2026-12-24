@@ -24,6 +24,12 @@ namespace Swarm.Game
 
         public Mesh Mesh => batch.Mesh;
 
+        /// <summary>
+        /// Where boss markers may go, in world units around the player, so that neither the clock nor
+        /// a notch hides them. When empty, the whole view.
+        /// </summary>
+        public Rect MarkerArea { get; set; }
+
         // The hot middle of a strong weapon: still the accent colour, but much lighter.
         private Color32 Hot => Color32.Lerp(palette.Accent, new Color32(255, 255, 255, 255), 0.65f);
 
@@ -56,6 +62,7 @@ namespace Swarm.Game
             DrawWeapons(world);
             DrawShots(world.Hazards, player);
             DrawServer(world.Health / world.MaxHealth, world.IsHurt);
+            DrawBossMarkers(world, blend, player, halfView);
             if (input != null && input.IsPressed)
             {
                 DrawJoystick(input, halfView);
@@ -323,11 +330,12 @@ namespace Swarm.Game
             }
 
             int tier = world.Upgrades.TierOf(UpgradeKind.Lightning);
-            float halfWidth = arsenal.LightningJumps ? 0.03f + (0.02f * tier) : 0.06f + (0.03f * tier);
+            bool heavy = world.Upgrades.FormOf(UpgradeKind.Lightning) == WeaponForm.Thunderbolt;
+            float halfWidth = heavy ? 0.06f + (0.03f * tier) : 0.03f + (0.02f * tier);
             Color32 color = lessMotion ? WithAlpha(palette.Accent, 140) : palette.Accent;
             for (int i = 1; i < arsenal.LightningPoints; i++)
             {
-                int start = arsenal.LightningJumps ? i - 1 : 0;
+                int start = arsenal.LightningFrom[i];
                 Vector2 from = new Vector2(arsenal.LightningX[start], arsenal.LightningY[start]) - player;
                 Vector2 to = new Vector2(arsenal.LightningX[i], arsenal.LightningY[i]) - player;
                 if (tier >= GlowTier)
@@ -445,6 +453,9 @@ namespace Swarm.Game
                     batch.AddPolygon(position, radius, 10, facing, flash ? palette.Ink : palette.Special);
                     batch.AddPolygon(position, radius * 0.4f, 10, 0f, palette.Ink);
                     break;
+                case EnemyKind.Brute:
+                    DrawBrute(position, radius, facing, flash, world.EnemyHealth[enemy] / world.EnemyMaxHealth[enemy]);
+                    break;
                 case EnemyKind.Drone:
                     batch.AddPolygon(position, radius * 1.3f, 3, facing, flash ? palette.Ink : palette.Special);
                     break;
@@ -463,6 +474,14 @@ namespace Swarm.Game
             batch.AddPolygon(position, radius, 12, 0f, flash ? palette.Ink : palette.Special);
             batch.AddPolygon(position, radius * 0.6f, 12, 0f, isLit ? palette.Ink : palette.Paper);
             batch.AddPolygon(position, radius * 0.35f, 3, facing, palette.Special);
+        }
+
+        // A square block that wears down: its hollow middle grows as it loses health.
+        private void DrawBrute(Vector2 position, float radius, float facing, bool flash, float health)
+        {
+            batch.AddPolygon(position, radius * 1.35f, 4, facing + (Mathf.PI / 4f), palette.Ink);
+            batch.AddPolygon(position, radius * 1.15f, 4, facing + (Mathf.PI / 4f), flash ? palette.Ink : palette.Tough);
+            batch.AddPolygon(position, radius * Mathf.Lerp(0.95f, 0.25f, health), 4, facing + (Mathf.PI / 4f), palette.Paper);
         }
 
         // The armour is a thick shell. Without it, the bug is a spiky star.
@@ -509,6 +528,51 @@ namespace Swarm.Game
                 batch.AddRectangle(bar, halfWidth + 0.05f, 0.17f, palette.Ink);
                 batch.AddRectangle(bar, halfWidth, 0.12f, palette.Paper);
                 batch.AddRectangle(new Vector2(bar.x - (halfWidth * (1f - share)), bar.y), halfWidth * share, 0.12f, palette.Tough);
+            }
+        }
+
+        // Points at the edge of the screen: hollow where a boss is about to arrive, filled for one
+        // that is there but out of view.
+        private void DrawBossMarkers(World world, float blend, Vector2 player, Vector2 halfView)
+        {
+            for (int i = 0; i < world.BossesComing; i++)
+            {
+                AddMarker(Direction(world.BossBearing(i)), halfView, coming: true);
+            }
+
+            float radius = EnemyStats.Radius(EnemyKind.Boss);
+            for (int i = 0; i < world.Count; i++)
+            {
+                if (world.Kinds[i] != EnemyKind.Boss)
+                {
+                    continue;
+                }
+
+                var position = new Vector2(
+                    Mathf.Lerp(world.PreviousX[i], world.X[i], blend) - player.x,
+                    Mathf.Lerp(world.PreviousY[i], world.Y[i], blend) - player.y);
+                if (Mathf.Abs(position.x) > halfView.x + radius || Mathf.Abs(position.y) > halfView.y + radius)
+                {
+                    AddMarker(position.normalized, halfView, coming: false);
+                }
+            }
+        }
+
+        private void AddMarker(Vector2 direction, Vector2 halfView, bool coming)
+        {
+            const float size = 0.55f;
+            const float inset = 0.8f;
+            Rect area = MarkerArea.width > 0f ? MarkerArea : new Rect(-halfView, halfView * 2f);
+            float reach = Mathf.Min(
+                ((direction.x > 0f ? area.xMax : -area.xMin) - inset) / Mathf.Max(Mathf.Abs(direction.x), 1e-4f),
+                ((direction.y > 0f ? area.yMax : -area.yMin) - inset) / Mathf.Max(Mathf.Abs(direction.y), 1e-4f));
+            Vector2 position = direction * reach;
+            float facing = Mathf.Atan2(direction.y, direction.x);
+            batch.AddPolygon(position, size + 0.12f, 3, facing, palette.Ink);
+            batch.AddPolygon(position, size, 3, facing, palette.Tough);
+            if (coming)
+            {
+                batch.AddPolygon(position, size * 0.5f, 3, facing, palette.Paper);
             }
         }
 
