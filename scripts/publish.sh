@@ -12,11 +12,6 @@ if [ -n "$(git status --porcelain)" ] || [ "$(git rev-parse HEAD)" != "$(git rev
   exit 1
 fi
 
-if grep -qE 'data-(sign-in|service)=""' Assets/WebGLTemplates/Swarm/index.html; then
-  echo "login has no addresses yet: run scripts/set-addresses.sh and commit" >&2
-  exit 1
-fi
-
 scripts/lint.sh
 scripts/unity.sh test
 scripts/unity.sh release

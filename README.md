@@ -1,6 +1,6 @@
 # Swarm 503
 
-Play it at https://amoraide.github.io/swarm-503/
+Play it at https://game.amoraide.dev/
 
 A survivors-style arcade game for phone and desktop browsers. You are a server, and the bugs are coming. Made with Unity 6.7.
 
@@ -22,9 +22,9 @@ Evolved weapons glow at level 10 and burn at level 14. After that, only their da
 
 Tap the button in the top right corner, or press P, to pause and see your numbers and those of every bug met so far. Tap anywhere to continue.
 
-You can play without an account and without a connection. If you sign in, finished rounds are saved, and you choose once whether to be on the [leaderboard](https://amoraide.github.io/swarm-503-leaderboards.html). A round you leave is not saved. The game always shows whether rounds are being saved.
+You can play without an account and without a connection. If you sign in, finished rounds are saved, and you choose once whether to be on the [leaderboard](https://amoraide.dev/swarm-503-leaderboards.html). A round you leave is not saved. The game always shows whether rounds are being saved.
 
-While the game is paused or over, a bar at the top leads to my other pages, and asks first if you would lose a round. Its Settings button changes the theme, colour, text size, contrast and motion. The game follows your device until you choose, and shares your choices with my other sites.
+While the game is paused or over, a bar at the top leads to my other pages, and asks first if you would lose a round. Its Settings button changes the theme, colour, text size, contrast and motion. The game follows your device until you choose.
 
 The bugs get more numerous, faster, tougher and stronger until you die. Later ones teleport, launch drones, fire lasers, wear armour, explode, drop mines, soak up hits as slow brutes or shoot from far away. Bosses come in rounds: one, then two, then three at most, each round 45 seconds after the last boss died. A hollow triangle at the edge of the screen points to where a boss will arrive, three seconds ahead, and never in front of the way you are moving when it appears. A filled one points to a boss out of view. The score is how long you last.
 
@@ -41,7 +41,7 @@ You need the Unity version in `ProjectSettings/ProjectVersion.txt`, with Web Bui
 | `scripts/unity.sh fast` | Builds quickly to `Build/fast` |
 | `scripts/unity.sh release` | Builds the smallest download to `Build/release` |
 | `scripts/unity.sh scene` | Recreates the scene from code |
-| `scripts/set-addresses.sh https://auth.example.com https://scores.example.com https://example.com` | Sets where sign-in, the game service and the website live. Needed once before publishing |
+| `scripts/set-addresses.sh example.com` | Moves the page to another domain: sign-in, the game service and the menu |
 | `scripts/publish.sh v0.1.0` | Tests, builds and puts the pushed commit online as a release |
 | `scripts/serve.sh release` | Serves a build to phones on the same network |
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://auth.amoraide.dev https://scores.amoraide.dev; base-uri 'none'; form-action 'none'">
 <title>Swarm 503</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='5' y='2' width='22' height='28' rx='3' fill='%23a3186f'/%3E%3Cpath d='M9 9h9M9 16h9M9 23h9M22 9h2M22 16h2M22 23h2' stroke='%23fafbfb' stroke-width='3'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="design-system.css">
@@ -44,21 +44,21 @@
 <body>
 <header hidden>
   <nav aria-label="Main">
-    <a class="name" href="/">Angelo<span> Romualdo</span></a>
-    <a href="/">Home</a>
-    <a href="/about.html">About</a>
+    <a class="name" href="https://amoraide.dev/">Angelo<span> Romualdo</span></a>
+    <a href="https://amoraide.dev/">Home</a>
+    <a href="https://amoraide.dev/about.html">About</a>
     <button type="button" popovertarget="menu" aria-current="true">Projects</button>
     <div class="menu" id="menu" popover>
       <p id="menu-recipes">Recipes</p>
       <ul aria-labelledby="menu-recipes">
-        <li><a href="/recipes-details.html">Project details</a></li>
-        <li><a href="/recipes/">Open recipes</a></li>
+        <li><a href="https://amoraide.dev/recipes-details.html">Project details</a></li>
+        <li><a href="https://recipes.amoraide.dev/">Open recipes</a></li>
       </ul>
       <p id="menu-swarm-503">Swarm 503</p>
       <ul aria-labelledby="menu-swarm-503">
-        <li><a href="/swarm-503-details.html">Project details</a></li>
-        <li><a href="/swarm-503-leaderboards.html">Leaderboards</a></li>
-        <li><a href="/swarm-503/" aria-current="page">Play</a></li>
+        <li><a href="https://amoraide.dev/swarm-503-details.html">Project details</a></li>
+        <li><a href="https://amoraide.dev/swarm-503-leaderboards.html">Leaderboards</a></li>
+        <li><a href="https://game.amoraide.dev/" aria-current="page">Play</a></li>
       </ul>
     </div>
   </nav>
@@ -82,7 +82,7 @@
 </dialog>
 <script src="before-game.js"></script>
 <!-- Both addresses are empty until login goes live: scripts/set-addresses.sh fills them in. -->
-<script src="account.js" data-sign-in="" data-service=""></script>
+<script src="account.js" data-sign-in="https://auth.amoraide.dev" data-service="https://scores.amoraide.dev"></script>
 <script src="Build/{{{ LOADER_FILENAME }}}"></script>
 <script src="start-game.js"></script>
 </body>

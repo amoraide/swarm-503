@@ -1,18 +1,12 @@
 #!/bin/bash
-# Fills in where sign-in, the game service and the website live: in the page, its links and its security policy.
-# Usage: scripts/set-addresses.sh https://auth.example.com https://scores.example.com https://example.com [index.html]
+# Moves the page to another domain: sign-in (auth.), the game service (scores.), the menu's links and the security policy.
+# Usage: scripts/set-addresses.sh example.com [index.html]
 # Without a file it changes the template, which the next build uses.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-sign_in=${1:-} service=${2:-} site=${3:-} page=${4:-Assets/WebGLTemplates/Swarm/index.html}
-for address in "$sign_in" "$service" "$site"; do
-  [[ "$address" =~ ^https://[a-z0-9.-]+(:[0-9]+)?$ ]] || { echo "not an https address without a path: '$address'" >&2; exit 2; }
-done
-sed -i '' -E \
-  -e "s#(data-sign-in=\")[^\"]*#\\1$sign_in#" \
-  -e "s#(data-service=\")[^\"]*#\\1$service#" \
-  -e "s#(<a [^>]*href=\")(https://[^/\"]*)?/#\\1$site/#" \
-  -e "s#connect-src 'self'[^;]*#connect-src 'self' $sign_in $service#" "$page"
-[ "$(grep -c "connect-src 'self' $sign_in $service;" "$page")" = 1 ] &&
-  ! grep -qE '<a [^>]*href="/' "$page" &&
-  grep -q "data-sign-in=\"$sign_in\" data-service=\"$service\"" "$page" || { echo "$page was not changed as expected" >&2; exit 1; }
+domain=${1:-} page=${2:-Assets/WebGLTemplates/Swarm/index.html}
+[[ "$domain" =~ ^[a-z0-9-]+(\.[a-z0-9-]+)+$ ]] || { echo "not a domain: '$domain'" >&2; exit 2; }
+old=$(sed -nE 's#.*data-sign-in="https://auth\.([a-z0-9.-]+)".*#\1#p' "$page")
+[ -n "$old" ] || { echo "$page has no sign-in address to replace" >&2; exit 1; }
+sed -i '' -E "s#https://((auth|scores|recipes|game)\.)?${old//./\\.}([/\"; ]|\$)#https://\1$domain\3#g" "$page"
+if [ "$old" != "$domain" ] && grep -qF "$old" "$page"; then echo "$page still names $old" >&2; exit 1; fi
