@@ -30,6 +30,14 @@ namespace Swarm.Game
         /// <summary>True in the frame in which the P key goes down.</summary>
         public static bool PauseKey => Input.GetKeyDown(KeyCode.P);
 
+        /// <summary>True in the frame in which Space or Enter goes down.</summary>
+        public static bool RestartKeyDown =>
+            Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
+
+        /// <summary>True while Space or Enter is held.</summary>
+        public static bool RestartKeyHeld =>
+            Input.GetKey(KeyCode.Space) || Input.GetKey(KeyCode.Return) || Input.GetKey(KeyCode.KeypadEnter);
+
         /// <summary>Joystick centre, in screen pixels.</summary>
         public Vector2 Centre { get; private set; }
 

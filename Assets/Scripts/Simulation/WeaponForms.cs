@@ -48,8 +48,11 @@ namespace Swarm.Simulation
         /// <summary>Damage of one hit. For the sword and drones, per second of contact.</summary>
         public float Damage { get; set; }
 
-        /// <summary>Shots, blades or drones at once, or the most bugs that one lightning hits.</summary>
+        /// <summary>Shots, blades or drones at once, or the most bugs that one lightning bolt hits.</summary>
         public int Hits { get; set; }
+
+        /// <summary>Lightning bolts at once. Each hits as many bugs as <see cref="Hits"/>.</summary>
+        public int Bolts { get; set; }
 
         /// <summary>Seconds between attacks.</summary>
         public float Seconds { get; set; }
@@ -81,8 +84,11 @@ namespace Swarm.Simulation
 
         public const int LastTier = 4;
 
-        /// <summary>The most shots, blades, drones or lightning hits that any form has.</summary>
+        /// <summary>The most shots, blades, drones or hits of one lightning bolt that any form has.</summary>
         public const int MaxHits = 14;
+
+        /// <summary>The most lightning bolts at once.</summary>
+        public const int MaxBolts = 5;
 
         private const int ThirdTierLevel = 10;
         private const int FourthTierLevel = 14;
@@ -90,6 +96,7 @@ namespace Swarm.Simulation
         // Each level of an evolved weapon adds this share of its first damage.
         private const float DamagePerLevel = 0.15f;
         private const float DamagePerTier = 0.25f;
+        private const int LevelsPerBolt = 2;
 
         private static readonly WeaponForm[][] Choices =
         {
@@ -122,6 +129,11 @@ namespace Swarm.Simulation
             stats.Damage *= (1f + (DamagePerLevel * extraLevels)) * (1f + (DamagePerTier * (Tier(form, level) - 2)));
             (int levelsPerHit, int mostHits) = HitGrowth(form);
             stats.Hits = Math.Min(mostHits, stats.Hits + (extraLevels / levelsPerHit));
+            if (stats.Bolts > 0)
+            {
+                stats.Bolts = Math.Min(MaxBolts, stats.Bolts + (extraLevels / LevelsPerBolt));
+            }
+
             return stats;
         }
 
@@ -155,9 +167,10 @@ namespace Swarm.Simulation
             },
             UpgradeKind.Lightning => new WeaponStats
             {
-                Damage = 10f + (3f * level),
+                Damage = 12f + (5f * level),
                 Hits = level + 2,
-                Seconds = 1.4f,
+                Bolts = (level + 1) / 2,
+                Seconds = 1.2f,
                 Reach = 6f,
             },
             UpgradeKind.Drones => new WeaponStats
@@ -178,14 +191,14 @@ namespace Swarm.Simulation
             WeaponForm.Greatsword => new WeaponStats { Damage = 400f, Hits = 1, Reach = 2.9f, Size = 0.28f, Speed = 4f },
             WeaponForm.Polearm => new WeaponStats { Damage = 360f, Hits = 1, Reach = 4.2f, Size = 0.14f, Speed = 3f },
             WeaponForm.Dagger => new WeaponStats { Damage = 650f, Hits = 1, Reach = 2f, Size = 0.12f, Speed = 11f },
-            WeaponForm.Meteor => new WeaponStats { Damage = 85f, Hits = 1, Seconds = 0.9f, Reach = 9f, Size = 0.3f, Speed = 10f, Splash = 1.6f },
+            WeaponForm.Meteor => new WeaponStats { Damage = 140f, Hits = 1, Seconds = 0.75f, Reach = 9f, Size = 0.3f, Speed = 10f, Splash = 2.2f },
             WeaponForm.Scatterfire => new WeaponStats { Damage = 16f, Hits = 4, Seconds = 0.35f, Reach = 9f, Size = 0.12f, Speed = 13f },
-            WeaponForm.Nova => new WeaponStats { Damage = 75f, Hits = 1, Seconds = 3f, Reach = 6f, Speed = 9f, Push = 1.2f },
+            WeaponForm.Nova => new WeaponStats { Damage = 155f, Hits = 1, Seconds = 3f, Reach = 6f, Speed = 9f, Push = 1.2f },
             WeaponForm.Pulse => new WeaponStats { Damage = 38f, Hits = 1, Seconds = 1.2f, Reach = 4.2f, Speed = 14f, Push = 0.3f },
-            WeaponForm.Chain => new WeaponStats { Damage = 45f, Hits = 10, Seconds = 1.2f, Reach = 6f },
-            WeaponForm.Thunderbolt => new WeaponStats { Damage = 115f, Hits = 3, Seconds = 1.2f, Reach = 7f },
-            WeaponForm.Swarmlings => new WeaponStats { Damage = 80f, Hits = 7, Reach = 7f, Size = 0.17f, Speed = 9f },
-            WeaponForm.Gunships => new WeaponStats { Damage = 230f, Hits = 2, Reach = 7f, Size = 0.4f, Speed = 6.5f },
+            WeaponForm.Chain => new WeaponStats { Damage = 75f, Hits = 6, Bolts = 3, Seconds = 1f, Reach = 7f },
+            WeaponForm.Thunderbolt => new WeaponStats { Damage = 380f, Hits = 2, Bolts = 3, Seconds = 0.7f, Reach = 8f },
+            WeaponForm.Swarmlings => new WeaponStats { Damage = 125f, Hits = 7, Reach = 7f, Size = 0.17f, Speed = 9f },
+            WeaponForm.Gunships => new WeaponStats { Damage = 420f, Hits = 3, Reach = 7f, Size = 0.5f, Speed = 8f },
             _ => default,
         };
 
@@ -195,10 +208,10 @@ namespace Swarm.Simulation
             WeaponForm.Greatsword => (2, 5),
             WeaponForm.Polearm => (2, 5),
             WeaponForm.Dagger => (2, 5),
-            WeaponForm.Meteor => (5, 3),
+            WeaponForm.Meteor => (3, 4),
             WeaponForm.Scatterfire => (4, 6),
-            WeaponForm.Chain => (2, MaxHits),
-            WeaponForm.Thunderbolt => (4, 6),
+            WeaponForm.Chain => (2, 10),
+            WeaponForm.Thunderbolt => (4, 4),
             WeaponForm.Swarmlings => (2, 11),
             WeaponForm.Gunships => (4, 5),
             _ => (1, 1),

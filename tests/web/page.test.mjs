@@ -1,0 +1,196 @@
+// Tests the web page around the game without a browser: node --test tests/web/*.test.mjs
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { describe, test } from 'node:test';
+import vm from 'node:vm';
+
+const read = (name) => readFileSync(new URL(`../../Assets/WebGLTemplates/Swarm/${name}`, import.meta.url), 'utf8');
+const page = read('index.html');
+const script = read('before-game.js');
+
+const lines = (html) => html.split('\n').map((line) => line.trim()).filter((line) => line && !line.startsWith('<!--'));
+const bar = page.slice(page.indexOf('<header'), page.indexOf('</header>'));
+const panel = page.slice(page.indexOf('<dialog id="more"'), page.indexOf('</dialog>', page.indexOf('<dialog id="more"')));
+
+/** before-game.js running on a stand-in for the page. Containment follows where index.html puts the panel. */
+function load({ inRound = true, answer = false } = {}) {
+  const listeners = {};
+  const on = (owner) => (type, listener) => (listeners[`${owner} ${type}`] ??= []).push(listener);
+  const state = { asked: 0, open: false, focused: false, changed: null };
+  const isPanelInBar = bar.includes('<dialog id="more"');
+  const header = {
+    hidden: false,
+    addEventListener: on('header'),
+    contains: (target) => target.place === 'bar' || (target.place === 'panel' && isPanelInBar),
+    hasAttribute: () => inRound,
+  };
+  const elements = {
+    more: { showModal: () => (state.open = true), close: () => (state.open = false) },
+    'more-open': { addEventListener: on('more-open') },
+    game: { focus: () => (state.focused = true) },
+  };
+  vm.runInNewContext(script, {
+    window: { addEventListener: on('window') },
+    document: {
+      querySelector: (selector) => (selector === 'header' ? header : selector === 'dialog[open]' && state.open ? elements.more : null),
+      getElementById: (id) => elements[id],
+    },
+    HTMLElement: class {},
+    MutationObserver: class {
+      constructor(changed) {
+        state.changed = changed;
+      }
+      observe() {}
+    },
+    confirm: () => {
+      state.asked++;
+      return answer;
+    },
+  });
+  const emit = (name, event) => listeners[name].forEach((listener) => listener(event));
+
+  return {
+    state,
+    open: () => emit('more-open click', {}),
+    setHidden(hidden) {
+      header.hidden = hidden;
+      state.changed();
+    },
+    /** Whether the game would get to see this key. */
+    gameSees(type, name, place) {
+      let isKept = false;
+      emit(`window ${type}`, { type, key: name, target: { place, closest: () => (place === 'control' ? {} : null) }, stopImmediatePropagation: () => (isKept = true) });
+      return !isKept;
+    },
+    /** Follows a link in the bar or the panel, and returns whether the browser may go there. */
+    follow({ protocol = 'https:', target = '', ...held } = {}) {
+      let isAllowed = true;
+      const link = { protocol, target };
+      // The panel's clicks reach the bar's listener only when the panel is inside the bar.
+      if (isPanelInBar) {
+        emit('header click', {
+          target: { closest: () => link },
+          currentTarget: header,
+          preventDefault: () => (isAllowed = false),
+          ...held,
+        });
+      }
+      return isAllowed;
+    },
+  };
+}
+
+describe('account', () => {
+  const start = bar.indexOf('id="account-panel"');
+  const account = bar.slice(start, bar.indexOf('</div>', start));
+
+  test('everything about the account is in the panel under the name', () => {
+    for (const id of ['account-page', 'account-privacy', 'account-listed', 'account-sign-out']) {
+      assert.ok(account.includes(`id="${id}"`), `${id} is not in the panel`);
+      assert.equal(page.split(`id="${id}"`).length, 2, `${id} is there more than once`);
+    }
+  });
+
+  test('the name opens the panel, and is hidden until someone is signed in', () => {
+    assert.match(bar, /<button class="account" id="account-open" type="button" popovertarget="account-panel" hidden>/);
+    assert.match(bar, /id="account-panel" role="dialog" aria-label="Account" popover>/);
+  });
+});
+
+describe('footer', () => {
+  test('matches the shared copy word for word', () => {
+    const shared = lines(read('footer.html'));
+    const own = lines(panel);
+    const start = own.indexOf(shared[0]);
+    assert.ok(start >= 0, 'the shared footer is missing');
+    assert.deepEqual(own.slice(start, start + shared.length), shared);
+  });
+
+  test('ends with the line about AI and this repository, in a new tab', () => {
+    assert.match(panel, /Made with AI\. <a href="https:\/\/github\.com\/amoraide\/swarm-503" target="_blank" rel="noopener">See the source<\/a>\./);
+  });
+
+  test('opens from a button in the bar, and closes with its own button or Escape', () => {
+    assert.match(bar, /<button id="more-open" type="button" aria-haspopup="dialog">More<\/button>/);
+    assert.match(panel, /<form method="dialog"><button class="button">Close<\/button><\/form>/);
+    const { state, open } = load();
+    assert.equal(state.open, false);
+    open();
+    // A modal dialog is what gives Escape and keeps focus inside.
+    assert.equal(state.open, true);
+  });
+
+  test('its button shows even if sign-in is not set up', () => {
+    assert.doesNotMatch(bar, /<div id="account" hidden>/);
+  });
+});
+
+describe('keys', () => {
+  test('Tab, Enter and Space in the footer stay with the page', () => {
+    const { gameSees, open } = load();
+    open();
+    for (const type of ['keydown', 'keyup']) {
+      for (const name of ['Tab', 'Enter', ' ']) assert.equal(gameSees(type, name, 'panel'), false, `${type} ${name}`);
+    }
+  });
+
+  test('typing while the footer is open does not steer, but a release gets through', () => {
+    const { gameSees, open } = load();
+    open();
+    assert.equal(gameSees('keydown', 'w', 'panel'), false);
+    assert.equal(gameSees('keyup', 'w', 'panel'), true);
+  });
+
+  test('Enter and Space on a control stay with the page, so they do not restart the game', () => {
+    const { gameSees } = load();
+    for (const name of ['Enter', ' ']) assert.equal(gameSees('keydown', name, 'control'), false, name);
+  });
+
+  test('with the footer shut, the game gets its keys', () => {
+    const { gameSees } = load();
+    assert.equal(gameSees('keydown', 'w', 'game'), true);
+    assert.equal(gameSees('keydown', 'Enter', 'game'), true);
+  });
+});
+
+describe('leaving a round', () => {
+  test('a link asks first, and saying no stays', () => {
+    const { state, follow } = load();
+    assert.equal(follow(), false);
+    assert.equal(state.asked, 1);
+  });
+
+  test('saying yes goes', () => {
+    assert.equal(load({ answer: true }).follow(), true);
+  });
+
+  test('nothing is asked between rounds', () => {
+    const { state, follow } = load({ inRound: false });
+    assert.equal(follow(), true);
+    assert.equal(state.asked, 0);
+  });
+
+  test('a new tab or a mail program leaves nothing, so nothing is asked', () => {
+    const { state, follow } = load();
+    assert.equal(follow({ target: '_blank' }), true);
+    assert.equal(follow({ protocol: 'mailto:' }), true);
+    assert.equal(follow({ ctrlKey: true }), true);
+    assert.equal(state.asked, 0);
+  });
+});
+
+describe('when play resumes', () => {
+  test('the footer closes and the game gets focus', () => {
+    const { state, open, setHidden } = load();
+    open();
+    setHidden(true);
+    assert.equal(state.open, false);
+    assert.equal(state.focused, true);
+  });
+
+  test('showing the bar leaves focus alone', () => {
+    const { state, setHidden } = load();
+    setHidden(false);
+    assert.equal(state.focused, false);
+  });
+});

@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://auth.amoraide.dev https://scores.amoraide.dev; base-uri 'none'; form-action 'none'">
 <title>Swarm 503</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='5' y='2' width='22' height='28' rx='3' fill='%23a3186f'/%3E%3Cpath d='M9 9h9M9 16h9M9 23h9M22 9h2M22 16h2M22 23h2' stroke='%23fafbfb' stroke-width='3'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="design-system.css">
@@ -20,6 +21,37 @@
   @media (prefers-reduced-motion: no-preference) {
     :root:not([data-motion="less"]) header { animation: settle 0.4s, appear 0.2s; }
   }
+  .account[hidden], .account-panel [hidden] { display: none; }
+  /* Browsers that cannot open the account panel show it in the bar, but only to someone signed in. */
+  @supports not selector(:popover-open) {
+    .account-panel { position: static; order: 2; flex: 1 0 100%; max-height: none; }
+    button.account, button.account[hidden] + .account-panel { display: none; }
+  }
+  /* Who is playing gets a row of its own under the links. */
+  :root header { flex-wrap: wrap; row-gap: 0; }
+  header nav { min-width: 0; }
+  #account { order: 1; flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; column-gap: 1rem; padding-block: 0.4rem 0.25rem; color: var(--muted); }
+  #account[hidden], #account [hidden] { display: none; }
+  #account span { overflow-wrap: anywhere; }
+  /* The rest of my links. It joins the last line of the row, so the bar need not grow for it. */
+  #account #more-open { justify-content: flex-end; min-width: var(--tap); margin-left: auto; }
+  #account :is(a, button) { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+  dialog { box-sizing: border-box; width: min(26rem, calc(100% - 2.5rem)); padding: 1.5rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); color: var(--ink); }
+  /* It can open under a thumb that is about to start a new round. */
+  dialog[open] { animation: settle 0.6s; }
+  dialog::backdrop { background: rgb(0 0 0 / 0.5); }
+  dialog h2 { margin: 0 0 0.75rem; }
+  dialog p { margin: 0 0 1.25rem; }
+  dialog form { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+  dialog .button { flex: 1 1 10rem; }
+  /* The footer of my other pages, which the game has no room for under it. It scrolls. */
+  #more { width: min(52rem, calc(100% - 1.5rem)); max-height: calc(100% - 1.5rem); overflow-y: auto; overscroll-behavior: contain; padding: 0 1.25rem 0.5rem; }
+  #more form { position: sticky; top: 0; justify-content: flex-end; padding-block: 0.75rem; background: var(--paper); }
+  #more form .button { flex: 0 0 auto; }
+  #more footer { margin: 0; }
+  #more footer p { margin-bottom: 0.5rem; }
+  /* The footer's list of links is not the bar's, though it sits inside the bar. */
+  #more nav { display: grid; align-items: start; gap: 1.5rem 1rem; }
   @keyframes appear { from { opacity: 0; } }
   /* The thumb that paused is still there, so the bar takes no taps at first. */
   @keyframes settle { from, to { pointer-events: none; } }
@@ -28,63 +60,98 @@
 <body>
 <header hidden>
   <nav aria-label="Main">
-    <a class="name" href="/">Angelo<span> Romualdo</span></a>
-    <a href="/about.html">About</a>
-    <a href="/recipes/">Recipes</a>
-    <a href="/swarm-503/" aria-current="page">Game</a>
+    <a class="name" href="https://amoraide.dev/">Angelo<span> Romualdo</span></a>
+    <a href="https://amoraide.dev/">Home</a>
+    <a href="https://amoraide.dev/about.html">About</a>
+    <button type="button" popovertarget="menu" aria-current="true">Projects</button>
+    <div class="menu" id="menu" popover>
+      <p id="menu-recipes">Recipes</p>
+      <ul aria-labelledby="menu-recipes">
+        <li><a href="https://amoraide.dev/recipes-details.html">Project details</a></li>
+        <li><a href="https://recipes.amoraide.dev/">Open recipes</a></li>
+      </ul>
+      <p id="menu-swarm-503">Swarm 503</p>
+      <ul aria-labelledby="menu-swarm-503">
+        <li><a href="https://amoraide.dev/swarm-503-details.html">Project details</a></li>
+        <li><a href="https://amoraide.dev/swarm-503-leaderboards.html">Leaderboards</a></li>
+        <li><a href="https://game.amoraide.dev/" aria-current="page">Play</a></li>
+      </ul>
+    </div>
   </nav>
+  <a class="account" id="account-sign-in">Sign in</a>
+  <button class="account" id="account-open" type="button" popovertarget="account-panel" hidden>
+    <span class="account-name" id="account-name"></span>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.5-7 8-7s8 2.5 8 7" stroke-linecap="round"/></svg>
+  </button>
+  <div class="account-panel" id="account-panel" role="dialog" aria-label="Account" popover>
+    <p id="account-who"></p>
+    <a id="account-page">Your account</a>
+    <a id="account-privacy">Privacy policy</a>
+    <button class="button" id="account-listed" type="button" hidden></button>
+    <button class="button" id="account-sign-out" type="button">Sign out</button>
+  </div>
+  <div id="account">
+    <span id="account-text" role="status"></span>
+    <button id="more-open" type="button" aria-haspopup="dialog">More</button>
+  </div>
+  <!-- Inside the bar, so that the bar's handling of keys and links covers it too. -->
+  <dialog id="more" aria-label="More links">
+    <form method="dialog"><button class="button">Close</button></form>
+    <footer>
+      <!-- The shared part, word for word from footer.html. A test compares them. -->
+      <nav aria-label="Footer">
+        <div>
+          <p id="footer-website">Website</p>
+          <ul aria-labelledby="footer-website">
+            <li><a href="https://amoraide.dev/">Home</a></li>
+            <li><a href="https://amoraide.dev/about.html">About</a></li>
+          </ul>
+        </div>
+        <div>
+          <p id="footer-recipes">Recipes</p>
+          <ul aria-labelledby="footer-recipes">
+            <li><a href="https://amoraide.dev/recipes-details.html">Project details</a></li>
+            <li><a href="https://recipes.amoraide.dev/">Open recipes</a></li>
+            <li><a href="https://recipes.amoraide.dev/groceries.html">Groceries</a></li>
+            <li><a href="https://github.com/amoraide/recipes" target="_blank" rel="noopener">Source</a></li>
+          </ul>
+        </div>
+        <div>
+          <p id="footer-swarm-503">Swarm 503</p>
+          <ul aria-labelledby="footer-swarm-503">
+            <li><a href="https://amoraide.dev/swarm-503-details.html">Project details</a></li>
+            <li><a href="https://amoraide.dev/swarm-503-leaderboards.html">Leaderboards</a></li>
+            <li><a href="https://game.amoraide.dev/">Play</a></li>
+            <li><a href="https://github.com/amoraide/swarm-503" target="_blank" rel="noopener">Source</a></li>
+          </ul>
+        </div>
+        <div>
+          <p id="footer-account">Account</p>
+          <ul aria-labelledby="footer-account">
+            <li><a href="https://auth.amoraide.dev/">Your account</a></li>
+            <li><a href="https://auth.amoraide.dev/privacy">Privacy</a></li>
+          </ul>
+        </div>
+      </nav>
+      <p>Found a problem? Write to <a href="mailto:support@amoraide.dev">support@amoraide.dev</a>.</p>
+      <p>Made with AI. <a href="https://github.com/amoraide/swarm-503" target="_blank" rel="noopener">See the source</a>.</p>
+    </footer>
+  </dialog>
 </header>
 <canvas id="game" tabindex="-1"></canvas>
 <div id="status" role="status">Loading…</div>
-<script>
-  // Unity 6000.7 crashes on touch in browsers with JSPI (pausable WebAssembly): it runs a frame
-  // inside the touch event, where pausing is not allowed. Only WebGPU needs JSPI and this game
-  // uses WebGL, so hide it, and Unity uses its own fallback. This must run before the loader.
-  if (typeof WebAssembly === 'object') {
-    WebAssembly.promising = undefined;
-    WebAssembly.Suspending = undefined;
-  }
-
-  // Unity cancels every key it sees, so Tab, Enter and Space would never reach the bar.
-  // This runs before Unity's own listeners and keeps those keys for the page. While the panel is
-  // open it keeps every press, but lets releases through, so the player never gets stuck moving.
-  const keepForPage = (event) => {
-    const panel = document.querySelector('.settings');
-    const isOpen = panel && 'popover' in panel && panel.matches(':popover-open');
-    const onButton = ['Enter', ' '].includes(event.key) && document.querySelector('header').contains(event.target);
-    if (event.key === 'Tab' || onButton || (isOpen && event.type !== 'keyup')) event.stopImmediatePropagation();
-  };
-  for (const type of ['keydown', 'keypress', 'keyup']) window.addEventListener(type, keepForPage, true);
-
-  // Leaving ends the round, so ask first. A click that opens a new tab leaves nothing.
-  document.querySelector('header').addEventListener('click', (event) => {
-    const leaves = event.target.closest('a') && !(event.metaKey || event.ctrlKey || event.shiftKey);
-    const inRound = event.currentTarget.hasAttribute('data-in-round');
-    if (leaves && inRound && !confirm('Leave this game? Your round will be lost.')) event.preventDefault();
-  });
-</script>
+<dialog id="listing" aria-labelledby="listing-title">
+  <h2 id="listing-title">Show your scores on the leaderboard?</h2>
+  <p>My website lists the five best players by username. I only ask once. You can change it later under your name, in the bar above the game.</p>
+  <form method="dialog">
+    <button class="button" value="yes">Yes, show me</button>
+    <button class="button" value="no">No, keep them private</button>
+  </form>
+</dialog>
+<script src="before-game.js"></script>
+<!-- scripts/set-addresses.sh fills in both addresses. -->
+<script src="account.js" data-sign-in="https://auth.amoraide.dev" data-service="https://scores.amoraide.dev"></script>
 <script src="Build/{{{ LOADER_FILENAME }}}"></script>
-<script>
-  // Unity cancels touches on the game, so the browser does not close Settings on a tap outside it.
-  document.getElementById('game').addEventListener('pointerup', () => document.querySelector('.settings')?.hidePopover?.());
-
-  const status = document.getElementById('status');
-  const fail = (message) => { document.querySelector('header').hidden = false; status.hidden = false; status.style.display = 'grid'; status.textContent = 'Something went wrong:\n' + message; };
-  window.addEventListener('error', (e) => fail(e.message));
-  if (typeof createUnityInstance === 'undefined') fail('the loader did not load');
-  else createUnityInstance(document.getElementById('game'), {
-    dataUrl: 'Build/{{{ DATA_FILENAME }}}',
-    frameworkUrl: 'Build/{{{ FRAMEWORK_FILENAME }}}',
-    codeUrl: 'Build/{{{ CODE_FILENAME }}}',
-    streamingAssetsUrl: 'StreamingAssets',
-    companyName: 'Swarm503',
-    productName: 'Swarm 503',
-    productVersion: '{{{ PRODUCT_VERSION }}}',
-    devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
-    autoSyncPersistentDataPath: true,
-  }, (p) => { status.textContent = 'Loading ' + Math.round(p * 100) + '%'; })
-    .then(() => { status.style.display = 'none'; })
-    .catch((e) => fail(String(e)));
-</script>
+<script src="start-game.js"></script>
 </body>
 </html>

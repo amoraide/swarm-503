@@ -150,11 +150,14 @@ namespace Swarm.Editor
                 world.Upgrades.SetForm((UpgradeKind)weapon, forms[Math.Min(pick, forms.Length - 1)], level);
             }
 
+            // Long enough for the warning of the first boss, which then stays on screen.
+            world.Step(73f, 0f, 0f);
+            int first = world.Count;
             for (EnemyKind kind = EnemyKind.Fast; kind < EnemyKind.Boss; kind++)
             {
                 float angle = (int)kind * 2f * Mathf.PI / (int)EnemyKind.Boss;
                 world.Spawn(kind, 5.5f * Mathf.Cos(angle), 5.5f * Mathf.Sin(angle));
-                world.EnemyHealth[(int)kind] = world.EnemyMaxHealth[(int)kind] = 1e6f;
+                world.EnemyHealth[first + (int)kind] = world.EnemyMaxHealth[first + (int)kind] = 1e6f;
             }
 
             for (int step = 0; step < 290; step++)
@@ -167,6 +170,10 @@ namespace Swarm.Editor
             {
                 world.Step(1f / 60f, 0f, 0f, spawn: false);
             }
+
+            // One boss in view, and one outside it to show its marker.
+            world.Spawn(EnemyKind.Boss, 3f, 5f);
+            world.Spawn(EnemyKind.Boss, -10f, 3f);
 
             var palette = new Palette(look);
             var renderer = new WorldRenderer();

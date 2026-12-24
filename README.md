@@ -1,6 +1,6 @@
 # Swarm 503
 
-Play it at https://amoraide.github.io/swarm-503/
+Play it at https://game.amoraide.dev/
 
 A survivors-style arcade game for phone and desktop browsers. You are a server, and the bugs are coming. Made with Unity 6.7.
 
@@ -15,16 +15,18 @@ Upgrades never run out. After level 5 a weapon evolves, and you choose its form 
 | Sword | Greatsword (strong), polearm (long and slow) or dagger (short and fast). Starts again with one blade |
 | Fireball | Meteor (explodes) or scatterfire (many small shots) |
 | Blast | Nova (wide) or pulse (often) |
-| Lightning | Chain lightning (many bugs) or thunderbolt (the toughest bugs) |
+| Lightning | Chain lightning (many bugs) or thunderbolt (the toughest bugs). Strikes with several bolts at once |
 | Drones | Swarmlings (many) or gunships (heavy) |
 
 Evolved weapons glow at level 10 and burn at level 14. After that, only their damage keeps growing.
 
-Tap the button in the top right corner, or press P, to pause and see your numbers and those of every bug met so far. Tap anywhere to continue.
+Tap the button in the top right corner, or press P, to pause and see your numbers and those of every bug met so far. Tap anywhere to continue. When a round is over, tap, or press Space or Enter, to play again.
 
-While the game is paused or over, a bar at the top leads to my other pages, and asks first if you would lose a round. Its Settings button changes the theme, colour, text size, contrast and motion. The game follows your device until you choose, and shares your choices with my other sites.
+You can play without an account and without a connection. If you sign in, finished rounds are saved, and you choose whether to be on the [leaderboard](https://amoraide.dev/swarm-503-leaderboards.html). You can change that under your name in the bar. A round you leave is not saved. The game always shows whether rounds are being saved.
 
-The bugs get more numerous, faster, tougher and stronger until you die. Later ones teleport, launch drones, fire lasers, wear armour, explode, drop mines or shoot from far away, and bosses come in rounds: one, then two, then three, each round a minute after the last boss died. The score is how long you last.
+While the game is paused or over, a bar at the top leads to my other pages, and asks first if you would lose a round. Its More button opens the footer of my other pages. Its Settings button changes the theme, colour, text size, contrast and motion. The game follows your device until you choose.
+
+The bugs get more numerous, faster, tougher and stronger until you die. Later ones teleport, launch drones, fire lasers, wear armour, explode, drop mines, soak up hits as slow brutes or shoot from far away. Bosses come in rounds: one, then two, then three at most, each round 45 seconds after the last boss died. A hollow triangle at the edge of the screen points to where a boss will arrive, three seconds ahead, and never in front of the way you are moving when it appears. A filled one points to a boss out of view. The score is how long you last.
 
 ## Commands
 
@@ -34,11 +36,13 @@ You need the Unity version in `ProjectSettings/ProjectVersion.txt`, with Web Bui
 |---|---|
 | `scripts/lint.sh` | Checks formatting and runs the .NET analyzers. `--fix` corrects formatting |
 | `scripts/unity.sh test` | Runs the tests |
+| `node --test tests/web/*.test.mjs` | Tests the web page around the game. Needs Node |
 | `scripts/unity.sh preview` | Renders every theme and colour to `Build/preview-*.png` |
 | `scripts/unity.sh forms` | Renders weapon forms, tiers and special bugs to `Build/forms-*.png` |
 | `scripts/unity.sh fast` | Builds quickly to `Build/fast` |
 | `scripts/unity.sh release` | Builds the smallest download to `Build/release` |
 | `scripts/unity.sh scene` | Recreates the scene from code |
+| `scripts/set-addresses.sh example.com` | Moves the page to another domain: sign-in, the game service and the menu |
 | `scripts/publish.sh v0.1.0` | Tests, builds and puts the pushed commit online as a release |
 | `scripts/serve.sh release` | Serves a build to phones on the same network |
 
@@ -52,13 +56,20 @@ Add `?stress=500` to the address for 500 bugs at once, every weapon and no damag
 | `Assets/Scripts/Game` | Input, drawing and text |
 | `Assets/Editor` | Build, scene and preview commands |
 | `Assets/Tests/EditMode` | Tests of the rules |
+| `tests/web` | Tests of the web page |
 | `Assets/WebGLTemplates/Swarm` | The web page around the game, with the bar and the Settings panel |
 | `Assets/Plugins/WebGL` | How the game reads the settings and shows the bar |
 | `Lint` | A project used only to run the analyzers |
 
+In the web page, `before-game.js` and `start-game.js` load the game, and `account.js` does signing in, saving rounds and the leaderboard question.
+
 ## Design notes
 
+- Rounds are saved by a separate service, and accounts belong to my sign-in service. The game never waits for either, so it plays the same when they are down.
+- A round belongs to whoever was signed in when it started. If someone else is signed in when it ends, it is not saved. If nobody was signed in, it goes to whoever signs in before the end.
+- Scores come from a browser, so they can be faked. The service refuses impossible ones, and nothing of value depends on them.
 - `DesignSystem.cs`, `design-system.css` and `theme.js` are copies from my design system project. Change them there.
+- `footer.html` is the shared footer, copied from my design system project. `index.html` repeats it word for word, and a test compares them.
 - The bar is the same as on my other sites, so a change to its links belongs there too. It is hidden during play.
 - Settings is part of the web page, not drawn by the game, so it works like on my websites and adds almost nothing to the download.
 - Bug colours belong to the game. They must stay clear of every colour the player can choose, and `LookTests` checks that.

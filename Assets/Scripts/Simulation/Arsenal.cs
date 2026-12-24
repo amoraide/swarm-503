@@ -14,8 +14,8 @@ namespace Swarm.Simulation
         public const float LightningShowSeconds = 0.15f;
         public const float BurstShowSeconds = 0.2f;
 
-        /// <summary>Corners in the longest lightning path: the player and every bug it hits.</summary>
-        public const int MaxLightningPoints = WeaponForms.MaxHits + 1;
+        /// <summary>The most corners of all lightning bolts: the player and every bug they hit.</summary>
+        public const int MaxLightningPoints = (WeaponForms.MaxBolts * WeaponForms.MaxHits) + 1;
 
         private const float FireballSpread = 0.16f;
         private const float ShotSeconds = 0.9f;
@@ -32,7 +32,7 @@ namespace Swarm.Simulation
         private readonly float[] shotVelocityX = new float[MaxShots];
         private readonly float[] shotVelocityY = new float[MaxShots];
         private readonly float[] shotSecondsLeft = new float[MaxShots];
-        private readonly int[] lightningHits = new int[WeaponForms.MaxHits];
+        private readonly int[] lightningHits = new int[MaxLightningPoints];
         private readonly int[] droneTargets = new int[WeaponForms.MaxHits];
         private int nextBurst;
         private float fireballWait;
@@ -70,13 +70,13 @@ namespace Swarm.Simulation
 
         public float BlastReach => StatsOf(UpgradeKind.Blast).Reach;
 
-        /// <summary>Lightning corners, starting at the player.</summary>
+        /// <summary>Lightning corners. The first is the player.</summary>
         public float[] LightningX { get; } = new float[MaxLightningPoints];
 
         public float[] LightningY { get; } = new float[MaxLightningPoints];
 
-        /// <summary>False when every corner is struck straight from the player.</summary>
-        public bool LightningJumps { get; private set; } = true;
+        /// <summary>For each corner, the one that its bolt came from.</summary>
+        public int[] LightningFrom { get; } = new int[MaxLightningPoints];
 
         public int LightningPoints { get; private set; }
 
@@ -102,8 +102,12 @@ namespace Swarm.Simulation
         public float DamageOf(UpgradeKind weapon) =>
             LevelOf(weapon) == 0 ? 0f : StatsOf(weapon).Damage * world.WeaponPower;
 
-        /// <summary>Shots, blades or drones at once, or the most bugs that one lightning hits.</summary>
-        public int HitsOf(UpgradeKind weapon) => LevelOf(weapon) == 0 ? 0 : StatsOf(weapon).Hits;
+        /// <summary>Shots, blades or drones at once, or the most bugs that all lightning bolts hit.</summary>
+        public int HitsOf(UpgradeKind weapon)
+        {
+            WeaponStats stats = StatsOf(weapon);
+            return LevelOf(weapon) == 0 ? 0 : stats.Hits * Math.Max(1, stats.Bolts);
+        }
 
         /// <param name="dt">Step length in seconds.</param>
         /// <param name="rate">Fire rate, where 1 is normal.</param>
@@ -347,41 +351,53 @@ namespace Swarm.Simulation
                 return;
             }
 
-            // Thunderbolts all start at the player, and other lightning jumps on from each bug.
             WeaponStats stats = StatsOf(UpgradeKind.Lightning);
             float damage = DamageOf(UpgradeKind.Lightning);
-            LightningJumps = world.Upgrades.FormOf(UpgradeKind.Lightning) != WeaponForm.Thunderbolt;
-
-            float x = world.PlayerX;
-            float y = world.PlayerY;
-            float range = stats.Reach;
-            int hits = 0;
-            while (hits < stats.Hits)
+            bool heavy = world.Upgrades.FormOf(UpgradeKind.Lightning) == WeaponForm.Thunderbolt;
+            int corner = 0;
+            for (int bolt = 0; bolt < stats.Bolts; bolt++)
             {
-                ReadOnlySpan<int> skip = lightningHits.AsSpan(0, hits);
-                int target = LightningJumps ? world.Nearest(x, y, range, skip) : world.Healthiest(range, skip);
-                if (target < 0)
+                float x = world.PlayerX;
+                float y = world.PlayerY;
+                float range = stats.Reach;
+                int from = 0;
+                for (int hit = 0; hit < stats.Hits; hit++)
                 {
-                    break;
-                }
+                    // Bolts spread over the crowd. With no new bug to start at, they strike again.
+                    ReadOnlySpan<int> struck = lightningHits.AsSpan(0, corner);
+                    int target = LightningTarget(heavy && hit == 0, x, y, range, struck);
+                    if (target < 0 && hit == 0)
+                    {
+                        target = LightningTarget(heavy, x, y, range, default);
+                    }
 
-                lightningHits[hits++] = target;
-                x = world.X[target];
-                y = world.Y[target];
-                LightningX[hits] = x;
-                LightningY[hits] = y;
-                world.DamageEnemy(target, damage);
-                range = LightningJumps ? LightningJump : stats.Reach;
+                    if (target < 0)
+                    {
+                        break;
+                    }
+
+                    lightningHits[corner++] = target;
+                    x = LightningX[corner] = world.X[target];
+                    y = LightningY[corner] = world.Y[target];
+                    LightningFrom[corner] = from;
+                    from = corner;
+                    world.DamageEnemy(target, damage);
+                    range = LightningJump;
+                }
             }
 
-            if (hits > 0)
+            if (corner > 0)
             {
                 LightningX[0] = world.PlayerX;
                 LightningY[0] = world.PlayerY;
-                LightningPoints = hits + 1;
+                LightningPoints = corner + 1;
                 LightningSecondsLeft = LightningShowSeconds;
                 lightningWait = stats.Seconds;
             }
         }
+
+        // Thunderbolts pick the bug with the most health, and all others the closest.
+        private int LightningTarget(bool healthiest, float x, float y, float range, ReadOnlySpan<int> skip) =>
+            healthiest ? world.Healthiest(range, skip) : world.Nearest(x, y, range, skip);
     }
 }

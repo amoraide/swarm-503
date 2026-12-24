@@ -84,8 +84,12 @@ public class WorldTests
     {
         var w = new World(1, 5000);
         w.Step(Dt, 0, 0);
-        Assert.That(w.Count, Is.EqualTo(World.MaxEnemies));
-        w.Spawn(EnemyKind.Fast, 0, 0);
+        Assert.That(w.Count, Is.EqualTo(World.MaxEnemies - 3 + 1), "a stress test leaves room for three bosses, and one is here");
+        for (int i = 0; i < 5; i++)
+        {
+            w.Spawn(EnemyKind.Fast, 0, 0);
+        }
+
         Assert.That(w.Count, Is.EqualTo(World.MaxEnemies));
     }
 
