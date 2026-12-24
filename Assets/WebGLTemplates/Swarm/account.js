@@ -116,7 +116,8 @@
       waiting.shift();
       const isSaved = answer.status === 200;
       if (item.path === '/rounds') note = isSaved ? 'Round saved.' : 'This round could not be saved.';
-      else note = isSaved ? '' : 'Your leaderboard choice could not be saved.';
+      else if (!isSaved) note = 'Your leaderboard choice could not be saved.';
+      else note = item.body.listed ? 'You are on the leaderboard.' : 'You are not on the leaderboard.';
       // A choice that is still on its way is newer than what the service knows.
       if (isSaved && !waiting.some(({ path }) => path === '/me/listing')) listed = answer.body.listed;
       else if (!isSaved && item.path === '/me/listing') listed = undefined;
@@ -130,23 +131,39 @@
     sendWaiting();
   }
 
+  /** What happened shows in the bar, which the panel would cover. Older browsers have no panel to close. */
+  const closePanel = () => find('account-panel').hidePopover?.();
+
   const choose = (value) => add('PUT', '/me/listing', { listed: value });
 
   function sentence() {
     if (player) return `Playing as ${player.username ?? 'a player without a username'}. ${note || 'Finished rounds are saved.'}`;
     if (!isReachable) return 'Playing anonymously, because sign-in cannot be reached. Rounds are not saved.';
-    return player === null ? 'Playing anonymously. Rounds are not saved.' : 'Checking whether you are signed in…';
+    return player === null ? 'Playing anonymously. Sign in to save your rounds.' : 'Checking whether you are signed in…';
+  }
+
+  /** The bar ends with a link to sign in, or with the player's name, which opens the account panel. */
+  function drawPlayer() {
+    const [link, button] = [find('account-sign-in'), find('account-open')];
+    const hadFocus = [link, button].includes(document.activeElement);
+    if (!player && !button.hidden) closePanel();
+    link.hidden = Boolean(player);
+    button.hidden = !player;
+    if (hadFocus) (player ? button : link).focus();
+    if (!player) return;
+    find('account-name').textContent = player.username ?? 'Account';
+    button.setAttribute('aria-label', player.username ? `Account: ${player.username}` : 'Account');
+    find('account-who').textContent = player.username ? `Signed in as ${player.username}` : 'Signed in';
+    find('account-page').textContent = player.username ? 'Your account' : 'Choose a username';
   }
 
   function draw() {
     const text = sentence();
     // Unchanged text must stay as it is, or a screen reader says it again.
     if (find('account-text').textContent !== text) find('account-text').textContent = text;
-    find('account-sign-in').hidden = player !== null;
-    find('account-username').hidden = !player || Boolean(player.username);
+    drawPlayer();
     find('account-listed').hidden = !player || typeof listed !== 'boolean';
     find('account-listed').textContent = listed ? 'Leave the leaderboard' : 'Join the leaderboard';
-    find('account-sign-out').hidden = !player;
 
     // Only between rounds, and only after the first saved round of someone with a username.
     if (listed === null && player?.username && isBetweenRounds() && !find('listing').open) {
@@ -179,9 +196,14 @@
 
   const here = location.origin + location.pathname;
   find('account-sign-in').href = `${signIn}/?return=${encodeURIComponent(here)}`;
-  find('account-username').href = `${signIn}/?return=${encodeURIComponent(here)}`;
-  find('account-listed').addEventListener('click', () => choose(!listed));
+  find('account-page').href = `${signIn}/?return=${encodeURIComponent(here)}`;
+  find('account-privacy').href = `${signIn}/privacy`;
+  find('account-listed').addEventListener('click', () => {
+    closePanel();
+    choose(!listed);
+  });
   find('account-sign-out').addEventListener('click', async () => {
+    closePanel();
     if (waiting.length > 0 && !confirm('Something is not saved yet, and will be lost. Sign out anyway?')) return;
     const answer = await askSignIn('/sign-out', 'POST');
     if (answer) await checkPlayer();

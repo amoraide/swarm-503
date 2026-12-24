@@ -1,7 +1,7 @@
 // Loads the game, and says so when that fails. Unity fills in the names in braces.
-// Unity cancels touches on the game, so the browser does not close Settings or the projects on a tap outside them.
+// Unity cancels touches on the game, so the browser does not close Settings, the projects or the account on a tap outside them.
 document.getElementById('game').addEventListener('pointerup', () => {
-  for (const panel of document.querySelectorAll('.settings, .menu')) panel.hidePopover?.();
+  for (const panel of document.querySelectorAll('.settings, .menu, .account-panel')) panel.hidePopover?.();
 });
 
 const status = document.getElementById('status');

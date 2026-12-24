@@ -17,7 +17,7 @@ namespace Swarm.Game
         private GUIStyle style;
         private string score = string.Empty;
         private string result = string.Empty;
-        private string frameRate = string.Empty;
+        private string bugs = string.Empty;
         // The text of the cards, built once for each choice.
         private readonly string[] cardProgress = new string[Upgrades.MaxOffers];
         private string cardTitle = string.Empty;
@@ -25,8 +25,19 @@ namespace Swarm.Game
         private int shownChoice;
         private int shownSecond = -1;
         private int shownBest = -1;
-        private int frames;
-        private float frameSeconds;
+
+        /// <summary>Seconds at the start of a round in which the controls hint is shown.</summary>
+        public const float HintSeconds = 5f;
+
+        /// <summary>One line for players who have not played before. It is not repeated mid-round.</summary>
+        public const string Hint = "Drag or use arrow keys. Weapons fire on their own.";
+
+        /// <summary>True while the controls hint should be drawn.</summary>
+        public static bool HintShown(RoundPhase phase, float elapsed) =>
+            phase == RoundPhase.Playing && elapsed < HintSeconds;
+
+        /// <summary>The line under the clock: the number of bugs left on screen.</summary>
+        public static string BugsLine(int count) => $"{count} bugs";
 
         /// <summary>Changes the colours and text size. Call it before drawing.</summary>
         public void Apply(Palette newPalette, float newTextScale)
@@ -38,23 +49,15 @@ namespace Swarm.Game
         }
 
         /// <summary>Call once a frame.</summary>
-        public void Update(World world, int bestSeconds, float deltaTime)
+        public void Update(World world, int bestSeconds)
         {
-            frames++;
-            frameSeconds += deltaTime;
-            if (frameSeconds >= 1f)
-            {
-                frameRate = $"{Mathf.RoundToInt(frames / frameSeconds)} fps, {world.Count} bugs";
-                frames = 0;
-                frameSeconds = 0f;
-            }
-
             int second = (int)world.Elapsed;
             if (second != shownSecond || bestSeconds != shownBest)
             {
                 shownBest = bestSeconds;
                 shownSecond = second;
                 score = $"{Clock(second)}   best {Clock(bestSeconds)}";
+                bugs = BugsLine(world.Count);
                 result = $"You lasted {Clock(second)} and squashed {world.Kills} bugs";
             }
         }
@@ -108,7 +111,12 @@ namespace Swarm.Game
 
             float top = region.y + (3f * unit);
             top = Label(score, region.x, top, region.width, 5.5f * text);
-            Label(frameRate, region.x, top + unit, region.width, 3.5f * text);
+            float bugsBottom = Label(bugs, region.x, top + unit, region.width, 3.5f * text);
+            if (HintShown(world.Phase, world.Elapsed))
+            {
+                Label(Hint, region.x, bugsBottom + unit, region.width, 3.5f * text);
+            }
+
             if (world.IsOver)
             {
                 float margin = 4f * unit;
@@ -116,7 +124,7 @@ namespace Swarm.Game
                 float width = region.width - (2f * margin);
                 top = Label("Game over", left, Mathf.Max(top + (8f * text), Screen.height * 0.35f), width, 11f * text);
                 top = Label(result, left, top + (2f * unit), width, 5f * text);
-                Label("Tap to play again", left, top + (5f * unit), width, 6f * text);
+                Label("Tap, Space or Enter to play again", left, top + (5f * unit), width, 6f * text);
             }
         }
 

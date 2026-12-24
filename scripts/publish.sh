@@ -13,10 +13,17 @@ if [ -n "$(git status --porcelain)" ] || [ "$(git rev-parse HEAD)" != "$(git rev
 fi
 
 scripts/lint.sh
+node --test tests/web/*.test.mjs
 scripts/unity.sh test
 scripts/unity.sh release
 if [ -n "$(git status --porcelain)" ]; then
   echo "the build changed tracked files: commit them first" >&2
+  exit 1
+fi
+
+# The footer has a placeholder until its details are complete. Visitors must never see it.
+if grep -q "NOT FILLED IN" Build/release/index.html; then
+  echo "the footer is not filled in: see footer.html" >&2
   exit 1
 fi
 

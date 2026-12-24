@@ -21,12 +21,20 @@
   @media (prefers-reduced-motion: no-preference) {
     :root:not([data-motion="less"]) header { animation: settle 0.4s, appear 0.2s; }
   }
+  .account[hidden], .account-panel [hidden] { display: none; }
+  /* Browsers that cannot open the account panel show it in the bar, but only to someone signed in. */
+  @supports not selector(:popover-open) {
+    .account-panel { position: static; order: 2; flex: 1 0 100%; max-height: none; }
+    button.account, button.account[hidden] + .account-panel { display: none; }
+  }
   /* Who is playing gets a row of its own under the links. */
   :root header { flex-wrap: wrap; row-gap: 0; }
   header nav { min-width: 0; }
   #account { order: 1; flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; column-gap: 1rem; padding-block: 0.4rem 0.25rem; color: var(--muted); }
   #account[hidden], #account [hidden] { display: none; }
   #account span { overflow-wrap: anywhere; }
+  /* The rest of my links. It joins the last line of the row, so the bar need not grow for it. */
+  #account #more-open { justify-content: flex-end; min-width: var(--tap); margin-left: auto; }
   #account :is(a, button) { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
   dialog { box-sizing: border-box; width: min(26rem, calc(100% - 2.5rem)); padding: 1.5rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); color: var(--ink); }
   /* It can open under a thumb that is about to start a new round. */
@@ -36,6 +44,14 @@
   dialog p { margin: 0 0 1.25rem; }
   dialog form { display: flex; flex-wrap: wrap; gap: 0.75rem; }
   dialog .button { flex: 1 1 10rem; }
+  /* The footer of my other pages, which the game has no room for under it. It scrolls. */
+  #more { width: min(52rem, calc(100% - 1.5rem)); max-height: calc(100% - 1.5rem); overflow-y: auto; overscroll-behavior: contain; padding: 0 1.25rem 0.5rem; }
+  #more form { position: sticky; top: 0; justify-content: flex-end; padding-block: 0.75rem; background: var(--paper); }
+  #more form .button { flex: 0 0 auto; }
+  #more footer { margin: 0; }
+  #more footer p { margin-bottom: 0.5rem; }
+  /* The footer's list of links is not the bar's, though it sits inside the bar. */
+  #more nav { display: grid; align-items: start; gap: 1.5rem 1rem; }
   @keyframes appear { from { opacity: 0; } }
   /* The thumb that paused is still there, so the bar takes no taps at first. */
   @keyframes settle { from, to { pointer-events: none; } }
@@ -62,26 +78,78 @@
       </ul>
     </div>
   </nav>
-  <div id="account" hidden>
-    <span id="account-text" role="status"></span>
-    <a id="account-sign-in" hidden>Sign in to save them</a>
-    <a id="account-username" hidden>Choose a username</a>
-    <button id="account-listed" type="button" hidden></button>
-    <button id="account-sign-out" type="button" hidden>Sign out</button>
+  <a class="account" id="account-sign-in">Sign in</a>
+  <button class="account" id="account-open" type="button" popovertarget="account-panel" hidden>
+    <span class="account-name" id="account-name"></span>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.5-7 8-7s8 2.5 8 7" stroke-linecap="round"/></svg>
+  </button>
+  <div class="account-panel" id="account-panel" role="dialog" aria-label="Account" popover>
+    <p id="account-who"></p>
+    <a id="account-page">Your account</a>
+    <a id="account-privacy">Privacy policy</a>
+    <button class="button" id="account-listed" type="button" hidden></button>
+    <button class="button" id="account-sign-out" type="button">Sign out</button>
   </div>
+  <div id="account">
+    <span id="account-text" role="status"></span>
+    <button id="more-open" type="button" aria-haspopup="dialog">More</button>
+  </div>
+  <!-- Inside the bar, so that the bar's handling of keys and links covers it too. -->
+  <dialog id="more" aria-label="More links">
+    <form method="dialog"><button class="button">Close</button></form>
+    <footer>
+      <!-- The shared part, word for word from footer.html. A test compares them. -->
+      <nav aria-label="Footer">
+        <div>
+          <p id="footer-website">Website</p>
+          <ul aria-labelledby="footer-website">
+            <li><a href="https://amoraide.dev/">Home</a></li>
+            <li><a href="https://amoraide.dev/about.html">About</a></li>
+          </ul>
+        </div>
+        <div>
+          <p id="footer-recipes">Recipes</p>
+          <ul aria-labelledby="footer-recipes">
+            <li><a href="https://amoraide.dev/recipes-details.html">Project details</a></li>
+            <li><a href="https://recipes.amoraide.dev/">Open recipes</a></li>
+            <li><a href="https://recipes.amoraide.dev/groceries.html">Groceries</a></li>
+            <li><a href="https://github.com/amoraide/recipes" target="_blank" rel="noopener">Source</a></li>
+          </ul>
+        </div>
+        <div>
+          <p id="footer-swarm-503">Swarm 503</p>
+          <ul aria-labelledby="footer-swarm-503">
+            <li><a href="https://amoraide.dev/swarm-503-details.html">Project details</a></li>
+            <li><a href="https://amoraide.dev/swarm-503-leaderboards.html">Leaderboards</a></li>
+            <li><a href="https://game.amoraide.dev/">Play</a></li>
+            <li><a href="https://github.com/amoraide/swarm-503" target="_blank" rel="noopener">Source</a></li>
+          </ul>
+        </div>
+        <div>
+          <p id="footer-account">Account</p>
+          <ul aria-labelledby="footer-account">
+            <li><a href="https://auth.amoraide.dev/">Your account</a></li>
+            <li><a href="https://auth.amoraide.dev/privacy">Privacy</a></li>
+          </ul>
+        </div>
+      </nav>
+      <p>Found a problem? Write to <a href="mailto:support@amoraide.dev">support@amoraide.dev</a>.</p>
+      <p>Made with AI. <a href="https://github.com/amoraide/swarm-503" target="_blank" rel="noopener">See the source</a>.</p>
+    </footer>
+  </dialog>
 </header>
 <canvas id="game" tabindex="-1"></canvas>
 <div id="status" role="status">Loading…</div>
 <dialog id="listing" aria-labelledby="listing-title">
   <h2 id="listing-title">Show your scores on the leaderboard?</h2>
-  <p>My website lists the five best players by username. I only ask once. You can change it later in the bar above the game.</p>
+  <p>My website lists the five best players by username. I only ask once. You can change it later under your name, in the bar above the game.</p>
   <form method="dialog">
     <button class="button" value="yes">Yes, show me</button>
     <button class="button" value="no">No, keep them private</button>
   </form>
 </dialog>
 <script src="before-game.js"></script>
-<!-- Both addresses are empty until login goes live: scripts/set-addresses.sh fills them in. -->
+<!-- scripts/set-addresses.sh fills in both addresses. -->
 <script src="account.js" data-sign-in="https://auth.amoraide.dev" data-service="https://scores.amoraide.dev"></script>
 <script src="Build/{{{ LOADER_FILENAME }}}"></script>
 <script src="start-game.js"></script>

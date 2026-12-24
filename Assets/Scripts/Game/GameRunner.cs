@@ -34,6 +34,7 @@ namespace Swarm.Game
         private int bestSeconds;
         private bool roundRecorded;
         private float secondsStopped;
+        private readonly RestartKeyGuard restartKeys = new RestartKeyGuard();
         private bool isPaused;
         private int lookCode;
         private Look look;
@@ -110,6 +111,8 @@ namespace Swarm.Game
                 UpdatePause();
             }
 
+            // Read every frame, so that a key released during the tap delay is seen as released.
+            bool restartPressed = restartKeys.Step(PlayerInput.RestartKeyDown, PlayerInput.RestartKeyHeld);
             if (inSettings || isPaused || wasPaused || world.Phase == RoundPhase.Playing)
             {
                 // The tap that closes the pause screen must not also pick a card.
@@ -120,7 +123,7 @@ namespace Swarm.Game
                 secondsStopped += Time.unscaledDeltaTime;
                 if (secondsStopped >= TapDelaySeconds)
                 {
-                    HandleStopped();
+                    HandleStopped(restartPressed);
                 }
             }
 
@@ -138,7 +141,7 @@ namespace Swarm.Game
             ShowBar(isPaused || world.IsOver, isPaused);
             worldRenderer.MarkerArea = MarkerArea();
             Draw();
-            hud.Update(world, bestSeconds, Time.unscaledDeltaTime);
+            hud.Update(world, bestSeconds);
         }
 
         private Rect MarkerArea()
@@ -213,7 +216,7 @@ namespace Swarm.Game
         private Vector2 TapPoint() => new Vector2(input.TapPosition.x, Screen.height - input.TapPosition.y);
 
         // Needs a new tap, because the thumb is usually already down when a round stops.
-        private void HandleStopped()
+        private void HandleStopped(bool restartPressed)
         {
             if (world.Phase == RoundPhase.Choosing)
             {
@@ -221,7 +224,7 @@ namespace Swarm.Game
                     ? CardLayout.Fit(StatsLayout.SafeRegion(), look.TextScale).At(TapPoint(), world.Upgrades.OfferCount)
                     : PlayerInput.NumberKey());
             }
-            else if (input.Tapped)
+            else if (input.Tapped || restartPressed)
             {
                 StartRound(NewSeed());
             }
@@ -230,6 +233,7 @@ namespace Swarm.Game
         private void RecordRound()
         {
             roundRecorded = true;
+            restartKeys.Block(PlayerInput.RestartKeyHeld);
             if (stressCount == 0)
             {
                 BrowserPage.RoundOver(world.Elapsed, world.Kills);
