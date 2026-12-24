@@ -12,6 +12,11 @@ if [ -n "$(git status --porcelain)" ] || [ "$(git rev-parse HEAD)" != "$(git rev
   exit 1
 fi
 
+if grep -qE 'data-(sign-in|service)=""' Assets/WebGLTemplates/Swarm/index.html; then
+  echo "login has no addresses yet: run scripts/set-addresses.sh and commit" >&2
+  exit 1
+fi
+
 scripts/lint.sh
 scripts/unity.sh test
 scripts/unity.sh release
@@ -21,7 +26,7 @@ if [ -n "$(git status --porcelain)" ]; then
 fi
 
 # COPYFILE_DISABLE keeps macOS metadata files out of the archive.
-COPYFILE_DISABLE=1 tar --no-xattrs -czf Build/web.tar.gz -C Build/release index.html design-system.css theme.js Build
+COPYFILE_DISABLE=1 tar --no-xattrs -czf Build/web.tar.gz -C Build/release index.html design-system.css theme.js before-game.js account.js start-game.js Build
 gh release create "$tag" Build/web.tar.gz --target "$(git rev-parse HEAD)" --title "$tag" --notes "Web build"
 gh workflow run pages.yml -f tag="$tag"
 echo "started: gh run list --workflow pages.yml"

@@ -17,8 +17,9 @@ mergeInto(LibraryManager.library, {
       code |= (chosen < 0 ? 7 : chosen) << (3 * at);
     });
     swarmPage.watched.forEach(function (query, at) { if (query.matches) code |= 1 << (15 + at); });
-    var panel = document.querySelector('.settings');
-    if (panel && 'popover' in panel && panel.matches(':popover-open')) code |= 1 << 18;
+    // The list of projects and the question about the leaderboard stop the game in the same way.
+    var isOpen = document.querySelector('dialog[open]') || ('popover' in HTMLElement.prototype && document.querySelector('header :popover-open'));
+    if (isOpen) code |= 1 << 18;
     return code;
   },
 
@@ -28,6 +29,12 @@ mergeInto(LibraryManager.library, {
     var header = document.querySelector('header');
     header.hidden = !shown;
     header.toggleAttribute('data-in-round', !!inRound);
+    if (window.swarmAccount) window.swarmAccount.barChanged();
+  },
+
+  // account.js saves it if someone is signed in.
+  SwarmRoundOver: function (seconds, kills) {
+    if (window.swarmAccount) window.swarmAccount.roundOver(seconds, kills);
   },
 
   // The game counts in pixels of its canvas, which are smaller than those of the page on a phone.

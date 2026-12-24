@@ -22,6 +22,8 @@ Evolved weapons glow at level 10 and burn at level 14. After that, only their da
 
 Tap the button in the top right corner, or press P, to pause and see your numbers and those of every bug met so far. Tap anywhere to continue.
 
+You can play without an account and without a connection. If you sign in, finished rounds are saved, and you choose once whether to be on the [leaderboard](https://amoraide.github.io/swarm-503-leaderboards.html). A round you leave is not saved. The game always shows whether rounds are being saved.
+
 While the game is paused or over, a bar at the top leads to my other pages, and asks first if you would lose a round. Its Settings button changes the theme, colour, text size, contrast and motion. The game follows your device until you choose, and shares your choices with my other sites.
 
 The bugs get more numerous, faster, tougher and stronger until you die. Later ones teleport, launch drones, fire lasers, wear armour, explode, drop mines, soak up hits as slow brutes or shoot from far away. Bosses come in rounds: one, then two, then three at most, each round 45 seconds after the last boss died. A hollow triangle at the edge of the screen points to where a boss will arrive, three seconds ahead, and never in front of the way you are moving when it appears. A filled one points to a boss out of view. The score is how long you last.
@@ -39,6 +41,7 @@ You need the Unity version in `ProjectSettings/ProjectVersion.txt`, with Web Bui
 | `scripts/unity.sh fast` | Builds quickly to `Build/fast` |
 | `scripts/unity.sh release` | Builds the smallest download to `Build/release` |
 | `scripts/unity.sh scene` | Recreates the scene from code |
+| `scripts/set-addresses.sh https://auth.example.com https://scores.example.com https://example.com` | Sets where sign-in, the game service and the website live. Needed once before publishing |
 | `scripts/publish.sh v0.1.0` | Tests, builds and puts the pushed commit online as a release |
 | `scripts/serve.sh release` | Serves a build to phones on the same network |
 
@@ -56,8 +59,13 @@ Add `?stress=500` to the address for 500 bugs at once, every weapon and no damag
 | `Assets/Plugins/WebGL` | How the game reads the settings and shows the bar |
 | `Lint` | A project used only to run the analyzers |
 
+In the web page, `before-game.js` and `start-game.js` load the game, and `account.js` does signing in, saving rounds and the leaderboard question.
+
 ## Design notes
 
+- Rounds are saved by a separate service, and accounts belong to my sign-in service. The game never waits for either, so it plays the same when they are down.
+- A round belongs to whoever was signed in when it started. If someone else is signed in when it ends, it is not saved. If nobody was signed in, it goes to whoever signs in before the end.
+- Scores come from a browser, so they can be faked. The service refuses impossible ones, and nothing of value depends on them.
 - `DesignSystem.cs`, `design-system.css` and `theme.js` are copies from my design system project. Change them there.
 - The bar is the same as on my other sites, so a change to its links belongs there too. It is hidden during play.
 - Settings is part of the web page, not drawn by the game, so it works like on my websites and adds almost nothing to the download.

@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Swarm 503</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='5' y='2' width='22' height='28' rx='3' fill='%23a3186f'/%3E%3Cpath d='M9 9h9M9 16h9M9 23h9M22 9h2M22 16h2M22 23h2' stroke='%23fafbfb' stroke-width='3'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="design-system.css">
@@ -20,6 +21,21 @@
   @media (prefers-reduced-motion: no-preference) {
     :root:not([data-motion="less"]) header { animation: settle 0.4s, appear 0.2s; }
   }
+  /* Who is playing gets a row of its own under the links. */
+  :root header { flex-wrap: wrap; row-gap: 0; }
+  header nav { min-width: 0; }
+  #account { order: 1; flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; column-gap: 1rem; padding-block: 0.4rem 0.25rem; color: var(--muted); }
+  #account[hidden], #account [hidden] { display: none; }
+  #account span { overflow-wrap: anywhere; }
+  #account :is(a, button) { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+  dialog { box-sizing: border-box; width: min(26rem, calc(100% - 2.5rem)); padding: 1.5rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); color: var(--ink); }
+  /* It can open under a thumb that is about to start a new round. */
+  dialog[open] { animation: settle 0.6s; }
+  dialog::backdrop { background: rgb(0 0 0 / 0.5); }
+  dialog h2 { margin: 0 0 0.75rem; }
+  dialog p { margin: 0 0 1.25rem; }
+  dialog form { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+  dialog .button { flex: 1 1 10rem; }
   @keyframes appear { from { opacity: 0; } }
   /* The thumb that paused is still there, so the bar takes no taps at first. */
   @keyframes settle { from, to { pointer-events: none; } }
@@ -29,62 +45,45 @@
 <header hidden>
   <nav aria-label="Main">
     <a class="name" href="/">Angelo<span> Romualdo</span></a>
+    <a href="/">Home</a>
     <a href="/about.html">About</a>
-    <a href="/recipes/">Recipes</a>
-    <a href="/swarm-503/" aria-current="page">Game</a>
+    <button type="button" popovertarget="menu" aria-current="true">Projects</button>
+    <div class="menu" id="menu" popover>
+      <p id="menu-recipes">Recipes</p>
+      <ul aria-labelledby="menu-recipes">
+        <li><a href="/recipes-details.html">Project details</a></li>
+        <li><a href="/recipes/">Open recipes</a></li>
+      </ul>
+      <p id="menu-swarm-503">Swarm 503</p>
+      <ul aria-labelledby="menu-swarm-503">
+        <li><a href="/swarm-503-details.html">Project details</a></li>
+        <li><a href="/swarm-503-leaderboards.html">Leaderboards</a></li>
+        <li><a href="/swarm-503/" aria-current="page">Play</a></li>
+      </ul>
+    </div>
   </nav>
+  <div id="account" hidden>
+    <span id="account-text" role="status"></span>
+    <a id="account-sign-in" hidden>Sign in to save them</a>
+    <a id="account-username" hidden>Choose a username</a>
+    <button id="account-listed" type="button" hidden></button>
+    <button id="account-sign-out" type="button" hidden>Sign out</button>
+  </div>
 </header>
 <canvas id="game" tabindex="-1"></canvas>
 <div id="status" role="status">Loading…</div>
-<script>
-  // Unity 6000.7 crashes on touch in browsers with JSPI (pausable WebAssembly): it runs a frame
-  // inside the touch event, where pausing is not allowed. Only WebGPU needs JSPI and this game
-  // uses WebGL, so hide it, and Unity uses its own fallback. This must run before the loader.
-  if (typeof WebAssembly === 'object') {
-    WebAssembly.promising = undefined;
-    WebAssembly.Suspending = undefined;
-  }
-
-  // Unity cancels every key it sees, so Tab, Enter and Space would never reach the bar.
-  // This runs before Unity's own listeners and keeps those keys for the page. While the panel is
-  // open it keeps every press, but lets releases through, so the player never gets stuck moving.
-  const keepForPage = (event) => {
-    const panel = document.querySelector('.settings');
-    const isOpen = panel && 'popover' in panel && panel.matches(':popover-open');
-    const onButton = ['Enter', ' '].includes(event.key) && document.querySelector('header').contains(event.target);
-    if (event.key === 'Tab' || onButton || (isOpen && event.type !== 'keyup')) event.stopImmediatePropagation();
-  };
-  for (const type of ['keydown', 'keypress', 'keyup']) window.addEventListener(type, keepForPage, true);
-
-  // Leaving ends the round, so ask first. A click that opens a new tab leaves nothing.
-  document.querySelector('header').addEventListener('click', (event) => {
-    const leaves = event.target.closest('a') && !(event.metaKey || event.ctrlKey || event.shiftKey);
-    const inRound = event.currentTarget.hasAttribute('data-in-round');
-    if (leaves && inRound && !confirm('Leave this game? Your round will be lost.')) event.preventDefault();
-  });
-</script>
+<dialog id="listing" aria-labelledby="listing-title">
+  <h2 id="listing-title">Show your scores on the leaderboard?</h2>
+  <p>My website lists the five best players by username. I only ask once. You can change it later in the bar above the game.</p>
+  <form method="dialog">
+    <button class="button" value="yes">Yes, show me</button>
+    <button class="button" value="no">No, keep them private</button>
+  </form>
+</dialog>
+<script src="before-game.js"></script>
+<!-- Both addresses are empty until login goes live: scripts/set-addresses.sh fills them in. -->
+<script src="account.js" data-sign-in="" data-service=""></script>
 <script src="Build/{{{ LOADER_FILENAME }}}"></script>
-<script>
-  // Unity cancels touches on the game, so the browser does not close Settings on a tap outside it.
-  document.getElementById('game').addEventListener('pointerup', () => document.querySelector('.settings')?.hidePopover?.());
-
-  const status = document.getElementById('status');
-  const fail = (message) => { document.querySelector('header').hidden = false; status.hidden = false; status.style.display = 'grid'; status.textContent = 'Something went wrong:\n' + message; };
-  window.addEventListener('error', (e) => fail(e.message));
-  if (typeof createUnityInstance === 'undefined') fail('the loader did not load');
-  else createUnityInstance(document.getElementById('game'), {
-    dataUrl: 'Build/{{{ DATA_FILENAME }}}',
-    frameworkUrl: 'Build/{{{ FRAMEWORK_FILENAME }}}',
-    codeUrl: 'Build/{{{ CODE_FILENAME }}}',
-    streamingAssetsUrl: 'StreamingAssets',
-    companyName: 'Swarm503',
-    productName: 'Swarm 503',
-    productVersion: '{{{ PRODUCT_VERSION }}}',
-    devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
-    autoSyncPersistentDataPath: true,
-  }, (p) => { status.textContent = 'Loading ' + Math.round(p * 100) + '%'; })
-    .then(() => { status.style.display = 'none'; })
-    .catch((e) => fail(String(e)));
-</script>
+<script src="start-game.js"></script>
 </body>
 </html>

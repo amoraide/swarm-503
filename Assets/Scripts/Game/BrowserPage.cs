@@ -25,12 +25,18 @@ namespace Swarm.Game
         /// <param name="inRound">Whether leaving would lose a round, so that the page asks first.</param>
         public static void ShowBar(bool shown, bool inRound) => SwarmShowBar(shown ? 1 : 0, inRound ? 1 : 0);
 
+        /// <summary>Tells the page that a round ended in death, so that it can save it for a signed-in player.</summary>
+        public static void RoundOver(double seconds, int kills) => SwarmRoundOver(seconds, kills);
+
         // Defined in Assets/Plugins/WebGL/Page.jslib.
         [DllImport("__Internal")]
         private static extern int SwarmLook();
 
         [DllImport("__Internal")]
         private static extern void SwarmShowBar(int shown, int inRound);
+
+        [DllImport("__Internal")]
+        private static extern void SwarmRoundOver(double seconds, int kills);
 
         [DllImport("__Internal")]
         private static extern float SwarmPixelRatio();
@@ -53,6 +59,12 @@ namespace Swarm.Game
         /// <summary>Shows or hides the bar with the links and the Settings button.</summary>
         /// <param name="inRound">Whether leaving would lose a round, so that the page asks first.</param>
         public static void ShowBar(bool shown, bool inRound)
+        {
+            // There is no page in the editor.
+        }
+
+        /// <summary>Tells the page that a round ended in death, so that it can save it for a signed-in player.</summary>
+        public static void RoundOver(double seconds, int kills)
         {
             // There is no page in the editor.
         }

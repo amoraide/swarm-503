@@ -230,6 +230,11 @@ namespace Swarm.Game
         private void RecordRound()
         {
             roundRecorded = true;
+            if (stressCount == 0)
+            {
+                BrowserPage.RoundOver(world.Elapsed, world.Kills);
+            }
+
             int seconds = (int)world.Elapsed;
             if (seconds > bestSeconds)
             {
