@@ -28,12 +28,18 @@ namespace Swarm.Game
         /// <summary>Tells the page that a round ended in death, so that it can save it for a signed-in player.</summary>
         public static void RoundOver(double seconds, int kills) => SwarmRoundOver(seconds, kills);
 
+        /// <summary>Has a screen reader read this out. Empty text clears what was said.</summary>
+        public static void Announce(string text) => SwarmAnnounce(text);
+
         // Defined in Assets/Plugins/WebGL/Page.jslib.
         [DllImport("__Internal")]
         private static extern int SwarmLook();
 
         [DllImport("__Internal")]
         private static extern void SwarmShowBar(int shown, int inRound);
+
+        [DllImport("__Internal")]
+        private static extern void SwarmAnnounce(string text);
 
         [DllImport("__Internal")]
         private static extern void SwarmRoundOver(double seconds, int kills);
@@ -65,6 +71,12 @@ namespace Swarm.Game
 
         /// <summary>Tells the page that a round ended in death, so that it can save it for a signed-in player.</summary>
         public static void RoundOver(double seconds, int kills)
+        {
+            // There is no page in the editor.
+        }
+
+        /// <summary>Has a screen reader read this out. Empty text clears what was said.</summary>
+        public static void Announce(string text)
         {
             // There is no page in the editor.
         }

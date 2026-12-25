@@ -32,6 +32,11 @@ mergeInto(LibraryManager.library, {
     if (window.swarmAccount) window.swarmAccount.barChanged();
   },
 
+  // Read out by a screen reader. Always as text, never as HTML.
+  SwarmAnnounce: function (text) {
+    document.getElementById('announce').textContent = UTF8ToString(text);
+  },
+
   // account.js saves it if someone is signed in.
   SwarmRoundOver: function (seconds, kills) {
     if (window.swarmAccount) window.swarmAccount.roundOver(seconds, kills);

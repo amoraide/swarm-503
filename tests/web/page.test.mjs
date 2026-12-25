@@ -194,3 +194,44 @@ describe('when play resumes', () => {
     assert.equal(state.focused, false);
   });
 });
+
+describe('without sight, or without JavaScript', () => {
+  const canvas = page.match(/<canvas[^>]*>/)[0];
+
+  test('the game has a name, and keeps the keys of a screen reader user', () => {
+    // An application, not an image: a screen reader then passes the keys on to the game.
+    assert.match(canvas, /role="application"/);
+    assert.match(canvas, /aria-label="Swarm 503, a visual action game[^"]*"/);
+    assert.match(canvas, /tabindex="-1"/);
+  });
+
+  test('without JavaScript the page says why there is no game, in place of the loading line', () => {
+    const head = page.slice(0, page.indexOf('</head>'));
+    assert.match(head, /<noscript><style>#game, #status \{ display: none; \}<\/style><\/noscript>/);
+    // After the page's own rules, which would otherwise win.
+    assert.ok(head.indexOf('<noscript>') > head.indexOf('#status {'), 'the rule comes too early');
+    assert.match(page, /<noscript><p id="no-script">Swarm 503 is a game that needs JavaScript\./);
+  });
+
+  test('what the game says goes to a polite live region that is hidden only from sight', () => {
+    // Outside the bar, which is hidden during play.
+    assert.ok(!bar.includes('id="announce"'));
+    assert.match(page, /<div id="announce" role="status"><\/div>/);
+    const rule = page.match(/#announce \{([^}]*)\}/)[1];
+    assert.match(rule, /clip-path: inset\(50%\)/);
+    assert.doesNotMatch(rule, /display: none|visibility: hidden/);
+  });
+
+  test('the game writes into it as text, never as HTML', () => {
+    const region = {};
+    let library;
+    vm.runInNewContext(readFileSync(new URL('../../Assets/Plugins/WebGL/Page.jslib', import.meta.url), 'utf8'), {
+      LibraryManager: {},
+      mergeInto: (_, added) => (library = added),
+      UTF8ToString: (pointer) => `<b>${pointer}</b>`,
+      document: { getElementById: (id) => (id === 'announce' ? region : null) },
+    });
+    library.SwarmAnnounce(7);
+    assert.deepEqual(region, { textContent: '<b>7</b>' });
+  });
+});
