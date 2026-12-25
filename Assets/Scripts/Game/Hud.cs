@@ -14,13 +14,15 @@ namespace Swarm.Game
         private readonly GUIContent content = new GUIContent();
         private Palette palette;
         private float textScale = 1f;
+        private float pageScale = 1f;
         private GUIStyle style;
         private string score = string.Empty;
+        private string time = string.Empty;
+        private string best = string.Empty;
         private string result = string.Empty;
         private string bugs = string.Empty;
         // The text of the cards, built once for each choice.
-        private readonly string[] cardProgress = new string[Upgrades.MaxOffers];
-        private string cardTitle = string.Empty;
+        private CardWords cards;
         private Upgrades shownUpgrades;
         private int shownChoice;
         private int shownSecond = -1;
@@ -49,10 +51,11 @@ namespace Swarm.Game
         public static string BugsLine(int count) => $"{count} bugs";
 
         /// <summary>Changes the colours and text size. Call it before drawing.</summary>
-        public void Apply(Palette newPalette, float newTextScale)
+        public void Apply(Palette newPalette, float newTextScale, float newPageScale)
         {
             palette = newPalette;
             textScale = newTextScale;
+            pageScale = newPageScale;
             style = null;
             stats.Apply(newPalette, newTextScale);
         }
@@ -65,7 +68,9 @@ namespace Swarm.Game
             {
                 shownBest = bestSeconds;
                 shownSecond = second;
-                score = $"{Clock(second)}   best {Clock(bestSeconds)}";
+                time = Clock(second);
+                best = $"best {Clock(bestSeconds)}";
+                score = $"{time}   {best}";
                 bugs = BugsLine(world.Count);
                 result = ResultLine(second, world.Kills);
             }
@@ -89,8 +94,8 @@ namespace Swarm.Game
                 padding = new RectOffset(0, 0, 0, 0),
                 normal = { textColor = palette.Ink },
             };
-            float unit = Mathf.Min(Screen.width, Screen.height) / 100f;
-            float text = unit * textScale;
+            float shortSide = Mathf.Min(Screen.width, Screen.height);
+            float unit = shortSide / 100f;
             Fill(new Rect(0f, 0f, Screen.width * world.Upgrades.Progress, unit), palette.Accent);
             if (isPaused || world.Phase != RoundPhase.Playing)
             {
@@ -106,35 +111,82 @@ namespace Swarm.Game
                 return;
             }
 
+            Rect button = StatsLayout.Button(region, Screen.width, BrowserPage.PixelRatio, pageScale);
             if (!world.IsOver)
             {
-                DrawPauseButton(StatsLayout.Button(region, Screen.width, BrowserPage.PixelRatio, textScale));
+                DrawPauseButton(button);
             }
 
             if (world.Phase == RoundPhase.Choosing)
             {
                 // Replaces the clock, because a wide window has no room for both above the cards.
-                DrawChoice(world.Upgrades, region);
+                DrawChoice(world.Upgrades, region, button);
                 return;
-            }
-
-            float top = region.y + (3f * unit);
-            top = Label(score, region.x, top, region.width, 5.5f * text);
-            float bugsBottom = Label(bugs, region.x, top + unit, region.width, 3.5f * text);
-            if (HintShown(world.Phase, world.Elapsed))
-            {
-                Label(Hint, region.x, bugsBottom + unit, region.width, 3.5f * text);
             }
 
             if (world.IsOver)
             {
-                float margin = 4f * unit;
-                float left = region.x + margin;
-                float width = region.width - (2f * margin);
-                top = Label(GameOver, left, Mathf.Max(top + (8f * text), Screen.height * 0.35f), width, 11f * text);
-                top = Label(result, left, top + (2f * unit), width, 5f * text);
-                Label(PlayAgain, left, top + (5f * unit), width, 6f * text);
+                DrawGameOver(region, unit);
+                return;
             }
+
+            float text = unit * textScale;
+            float top = region.y + (3f * unit);
+            if (StatsLayout.SplitsClock(region, button, shortSide, textScale))
+            {
+                top = Label(time, region.x, top, region.width, StatsLayout.ClockSize * text);
+                top = Label(best, region.x, top, region.width, StatsLayout.ClockSize * text);
+            }
+            else
+            {
+                top = Label(score, region.x, top, region.width, StatsLayout.ClockSize * text);
+            }
+
+            float bugsBottom = Label(bugs, region.x, top + unit, region.width, 3.5f * text);
+            if (HintShown(world.Phase, world.Elapsed))
+            {
+                // Larger text wraps, and must not touch the edges of the screen.
+                float margin = textScale > TextFit.LargestPageScale ? 2f * unit : 0f;
+                Label(Hint, region.x + margin, bugsBottom + unit, region.width - (2f * margin), 3.5f * text);
+            }
+        }
+
+        private void DrawGameOver(Rect region, float unit)
+        {
+            float margin = 4f * unit;
+            float left = region.x + margin;
+            float width = region.width - (2f * margin);
+            bool larger = textScale > TextFit.LargestPageScale;
+
+            // The heading is one short line, so it stops growing when it fills the width.
+            float Heading(float scale) => scale > TextFit.LargestPageScale
+                ? Mathf.Max(11f * unit * TextFit.LargestPageScale, Mathf.Min(11f * unit * scale, width / (1.04f * TextFit.Ems(GameOver))))
+                : 11f * unit * scale;
+
+            // From the heading to the last line.
+            float Ending(float scale) =>
+                Height(GameOver, width, Heading(scale)) + Height(result, width, 5f * unit * scale)
+                + Height(PlayAgain, width, 6f * unit * scale) + (7f * unit);
+
+            float EarliestHeading(float scale) =>
+                region.y + (3f * unit) + Height(score, region.width, StatsLayout.ClockSize * unit * scale) + (8f * unit * scale);
+
+            float fitted = TextFit.Largest(
+                textScale, scale => EarliestHeading(scale) + Ending(scale) <= region.yMax - (2f * unit));
+            float text = unit * fitted;
+            float top = Label(score, region.x, region.y + (3f * unit), region.width, StatsLayout.ClockSize * text);
+            Label(bugs, region.x, top + unit, region.width, 3.5f * text);
+
+            float middle = Screen.height * 0.35f;
+            if (larger)
+            {
+                // A short screen moves the ending up to keep all of it in view.
+                middle = Mathf.Min(middle, region.yMax - Ending(fitted) - (2f * unit));
+            }
+
+            top = Label(GameOver, left, Mathf.Max(top + (8f * text), middle), width, Heading(fitted));
+            top = Label(result, left, top + (2f * unit), width, 5f * text);
+            Label(PlayAgain, left, top + (5f * unit), width, 6f * text);
         }
 
         // Looks like the Settings button of the page. The two bars are drawn as rectangles, so that
@@ -147,30 +199,29 @@ namespace Swarm.Game
             Fill(new Rect(button.x + (24f * pixel), button.y + (15f * pixel), 4f * pixel, 14f * pixel), palette.Ink, pixel);
         }
 
-        private void DrawChoice(Upgrades upgrades, Rect region)
+        private void DrawChoice(Upgrades upgrades, Rect region, Rect button)
         {
-            CardLayout layout = CardLayout.Fit(region, textScale);
+            BuildCards(upgrades);
+            CardLayout layout = CardLayout.Fit(region, textScale, cards, button);
             float unit = layout.Unit;
             float text = unit * layout.Scale;
-            BuildCards(upgrades);
-            Label(cardTitle, layout.Title.x, layout.Title.y, layout.Title.width, 7.5f * text);
+            // The web pages' sizes are drawn as they always were.
+            string title = layout.Scale > TextFit.LargestPageScale
+                ? TextFit.Wrapped(cards.Title, 7.5f * text, layout.Title.width)
+                : cards.Title;
+            Label(title, layout.Title.x, layout.Title.y, layout.Title.width, 7.5f * text);
             for (int i = 0; i < upgrades.OfferCount; i++)
             {
-                UpgradeKind kind = upgrades.Offer(i);
                 Rect card = layout.Card(i);
                 Box(card, 0.4f * unit);
                 Fill(new Rect(card.x, card.y, 1.2f * unit, card.height), palette.Accent);
                 float left = card.x + (2f * unit);
                 float width = card.width - (4f * unit);
-                WeaponForm form = UpgradeCards.Form(upgrades, i);
                 // The number key that picks this card, in its corner.
                 Label(UpgradeCards.Key(i), left, card.y + (0.8f * text), 4f * text, 4f * text);
-                Label(UpgradeCards.Name(kind, form), left, card.y + (1.5f * text), width, 6.5f * text);
-                Label(UpgradeCards.Description(kind, form), left, card.y + (9.5f * text), width, 4f * text);
-
-                // Side by side, a description may need two lines.
-                float level = layout.SideBySide ? 20.5f : 15f;
-                Label(cardProgress[i], left, card.y + (level * text), width, 3.6f * text);
+                Label(cards.Names[i], left + layout.NameInset, card.y + layout.NameTop, width - (2f * layout.NameInset), 6.5f * text);
+                Label(cards.Descriptions[i], left, card.y + layout.DescriptionTop, width, 4f * text);
+                Label(cards.Progress[i], left, card.y + layout.ProgressTop, width, 3.6f * text);
             }
         }
 
@@ -184,11 +235,7 @@ namespace Swarm.Game
 
             shownUpgrades = upgrades;
             shownChoice = upgrades.ChoicesDealt;
-            cardTitle = UpgradeCards.Title(upgrades);
-            for (int i = 0; i < upgrades.OfferCount; i++)
-            {
-                cardProgress[i] = UpgradeCards.Progress(upgrades, i);
-            }
+            cards = CardWords.Of(upgrades);
         }
 
         private void Box(Rect area, float border, float radius = 0f)
@@ -203,12 +250,18 @@ namespace Swarm.Game
 
         private static string Clock(int seconds) => $"{seconds / 60}:{seconds % 60:00}";
 
-        /// <returns>Where the text ends.</returns>
-        private float Label(string text, float left, float top, float width, float size)
+        // Leaves the style and content ready to draw the text.
+        private float Height(string text, float width, float size)
         {
             style.fontSize = Mathf.RoundToInt(size);
             content.text = text;
-            float height = style.CalcHeight(content, width);
+            return style.CalcHeight(content, width);
+        }
+
+        /// <returns>Where the text ends.</returns>
+        private float Label(string text, float left, float top, float width, float size)
+        {
+            float height = Height(text, width, size);
             GUI.Label(new Rect(left, top, width, height), content, style);
             return top + height;
         }

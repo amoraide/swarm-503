@@ -357,15 +357,21 @@ namespace Swarm.Game
         }
 
         // Mines have spikes and shots have a dark ring, so neither looks like a bug or a weapon.
+        // A mine that cannot hurt yet is hollow: a faint colour would be hard to see.
         private void DrawMines(EnemyHazards hazards, Vector2 player)
         {
             for (int i = 0; i < hazards.MineCount; i++)
             {
                 Vector2 mine = new Vector2(hazards.MineX[i], hazards.MineY[i]) - player;
-                Color32 color = hazards.IsArmed(i) ? palette.Special : WithAlpha(palette.Special, 110);
-                batch.AddPolygon(mine, EnemyHazards.MineRadius * 1.35f, 4, 0f, color);
-                batch.AddPolygon(mine, EnemyHazards.MineRadius * 1.35f, 4, Mathf.PI / 4f, color);
-                batch.AddPolygon(mine, EnemyHazards.MineRadius * 0.45f, 8, 0f, hazards.IsArmed(i) ? palette.Ink : palette.Paper);
+                DrawStar(mine, EnemyHazards.MineRadius * 1.35f, palette.Special);
+                if (hazards.IsArmed(i))
+                {
+                    batch.AddPolygon(mine, EnemyHazards.MineRadius * 0.45f, 8, 0f, palette.Ink);
+                }
+                else
+                {
+                    DrawStar(mine, EnemyHazards.MineRadius * 0.8f, palette.Paper);
+                }
             }
 
             for (int i = 0; i < EnemyHazards.MaxBlasts; i++)
@@ -377,6 +383,12 @@ namespace Swarm.Game
                     DrawExplosion(blast, EnemyHazards.BlastRadius, left, palette.Special);
                 }
             }
+        }
+
+        private void DrawStar(Vector2 centre, float radius, Color32 color)
+        {
+            batch.AddPolygon(centre, radius, 4, 0f, color);
+            batch.AddPolygon(centre, radius, 4, Mathf.PI / 4f, color);
         }
 
         private void DrawShots(EnemyHazards hazards, Vector2 player)
