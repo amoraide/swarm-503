@@ -155,7 +155,7 @@ namespace Swarm.Game
         {
             var screen = new Vector2(Screen.width, Screen.height);
             Rect region = StatsLayout.SafeRegion();
-            Rect button = StatsLayout.Button(region, screen.x, BrowserPage.PixelRatio, look.TextScale);
+            Rect button = StatsLayout.Button(region, screen.x, BrowserPage.PixelRatio, look.PageScale);
             Rect clear = StatsLayout.BelowHud(region, button, Mathf.Min(screen.x, screen.y), look.TextScale);
             return StatsLayout.InWorld(clear, screen, halfView);
         }
@@ -179,7 +179,7 @@ namespace Swarm.Game
             var palette = new Palette(look);
             view.backgroundColor = palette.Paper;
             worldRenderer.Apply(palette, look.LessMotion);
-            hud.Apply(palette, look.TextScale);
+            hud.Apply(palette, look.TextScale, look.PageScale);
         }
 
         private void ShowBar(bool shown, bool inRound)
@@ -217,7 +217,7 @@ namespace Swarm.Game
         }
 
         private Rect PauseButton() =>
-            StatsLayout.Button(StatsLayout.SafeRegion(), Screen.width, BrowserPage.PixelRatio, look.TextScale);
+            StatsLayout.Button(StatsLayout.SafeRegion(), Screen.width, BrowserPage.PixelRatio, look.PageScale);
 
         // Input counts from the bottom of the screen, and the GUI from the top.
         private Vector2 TapPoint() => new Vector2(input.TapPosition.x, Screen.height - input.TapPosition.y);
@@ -228,7 +228,8 @@ namespace Swarm.Game
             if (world.Phase == RoundPhase.Choosing)
             {
                 world.Choose(input.Tapped
-                    ? CardLayout.Fit(StatsLayout.SafeRegion(), look.TextScale).At(TapPoint(), world.Upgrades.OfferCount)
+                    ? CardLayout.Fit(StatsLayout.SafeRegion(), look.TextScale, CardWords.Of(world.Upgrades), PauseButton())
+                        .At(TapPoint(), world.Upgrades.OfferCount)
                     : PlayerInput.NumberKey());
             }
             else if (input.Tapped || restartPressed)

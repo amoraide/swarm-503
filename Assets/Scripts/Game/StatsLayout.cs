@@ -21,8 +21,17 @@ namespace Swarm.Game
         private const float WideWidth = (2f * TableWidth) + (4f * Margin);
         private const float WideHeight = TitleHeight + BugsHeight + FooterHeight;
 
+        // The longest line of the clock and best time that a round is likely to reach.
+        private const string LongestClockLine = "59:59   best 59:59";
+
+        /// <summary>The size of the clock, in hundredths of the short side of the screen.</summary>
+        public const float ClockSize = 5.5f;
+
         private StatsLayout(Rect region, float textScale)
         {
+            // Both arrangements are limited by the height, so larger text than this would only
+            // narrow the columns until they run into each other.
+            textScale = Mathf.Min(textScale, TextFit.LargestPageScale);
             float stacked = Mathf.Min(region.width / StackedWidth, region.height / (StackedHeight * textScale));
             float wide = Mathf.Min(region.width / WideWidth, region.height / (WideHeight * textScale));
             bool isWide = wide > stacked;
@@ -88,12 +97,25 @@ namespace Swarm.Game
             return Below(new Rect(safe.x, Screen.height - safe.yMax, safe.width, safe.height), BrowserPage.BarHeight);
         }
 
+        /// <summary>
+        /// Whether the clock and the best time need a line each, because one line would run into
+        /// the pause button. Only text larger than that of the web pages is ever split.
+        /// </summary>
+        /// <param name="shortSide">The short side of the whole screen.</param>
+        public static bool SplitsClock(Rect region, Rect button, float shortSide, float textScale)
+        {
+            float unit = shortSide / 100f;
+            float width = TextFit.Ems(LongestClockLine) * ClockSize * textScale * unit;
+            return textScale > TextFit.LargestPageScale && region.center.x + (width / 2f) > button.xMin - unit;
+        }
+
         /// <summary>What is left of a region under the clock and the pause button.</summary>
         /// <param name="shortSide">The short side of the whole screen.</param>
         public static Rect BelowHud(Rect region, Rect button, float shortSide, float textScale)
         {
-            // Two lines of text, as Hud.Draw places them, with room for their line height.
-            float textHeight = (4f + (12f * textScale)) * shortSide / 100f;
+            // Two lines of text, or three, as Hud.Draw places them, with room for their line height.
+            float lines = SplitsClock(region, button, shortSide, textScale) ? 18.5f : 12f;
+            float textHeight = (4f + (lines * textScale)) * shortSide / 100f;
             return Below(region, Mathf.Max(button.yMax, region.y + textHeight));
         }
 

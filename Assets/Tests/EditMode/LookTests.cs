@@ -28,9 +28,20 @@ public class LookTests
             Code(ThemeChoice.Light, ColorChoice.Orange, TextSizeChoice.ExtraLarge, ContrastChoice.More, MotionChoice.Less) | DarkDevice);
         Assert.That(look.IsDark, Is.False);
         Assert.That(look.Color, Is.EqualTo(ColorChoice.Orange));
-        Assert.That(look.TextScale, Is.EqualTo(1.3f));
+        // Twice the size: browser zoom does not enlarge text drawn in the canvas.
+        Assert.That(look.TextScale, Is.EqualTo(2f));
+        Assert.That(look.PageScale, Is.EqualTo(1.3f), "the pause button matches the page's Settings button");
         Assert.That(look.MoreContrast && look.LessMotion, Is.True);
         Assert.That(Look.FromPage(Code(ThemeChoice.Dark, 0, TextSizeChoice.Normal, 0, 0)).IsDark, Is.True);
+    }
+
+    [Test]
+    public void OtherTextSizesAreThoseOfTheWebsites(
+        [Values(TextSizeChoice.ExtraSmall, TextSizeChoice.Small, TextSizeChoice.Normal, TextSizeChoice.Large)] TextSizeChoice size)
+    {
+        Look look = Look.FromPage(Code(0, 0, size, 0, 0));
+        Assert.That(look.TextScale, Is.EqualTo(Shared.TextScales[(int)size]));
+        Assert.That(look.PageScale, Is.EqualTo(look.TextScale));
     }
 
     [Test]
