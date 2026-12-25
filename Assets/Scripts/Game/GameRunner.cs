@@ -24,6 +24,7 @@ namespace Swarm.Game
         [SerializeField]
         private Camera view;
 
+        private readonly Announcer announcer = new Announcer();
         private PlayerInput input;
         private WorldRenderer worldRenderer;
         private Hud hud;
@@ -136,6 +137,12 @@ namespace Swarm.Game
             if (world.IsOver && !roundRecorded)
             {
                 RecordRound();
+            }
+
+            string said = announcer.Next(world);
+            if (said != null)
+            {
+                BrowserPage.Announce(said);
             }
 
             ShowBar(isPaused || world.IsOver, isPaused);

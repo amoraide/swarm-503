@@ -30,7 +30,16 @@ namespace Swarm.Game
         public const float HintSeconds = 5f;
 
         /// <summary>One line for players who have not played before. It is not repeated mid-round.</summary>
-        public const string Hint = "Drag or use arrow keys. Weapons fire on their own.";
+        public const string Hint = "Drag or use arrow keys. P pauses.\nWeapons fire on their own.";
+
+        /// <summary>The heading when a round ends.</summary>
+        public const string GameOver = "Game over";
+
+        /// <summary>How to start the next round.</summary>
+        public const string PlayAgain = "Tap, Space or Enter to play again";
+
+        /// <summary>How long a round lasted and what it squashed.</summary>
+        public static string ResultLine(int seconds, int kills) => $"You lasted {Clock(seconds)} and squashed {kills} bugs";
 
         /// <summary>True while the controls hint should be drawn.</summary>
         public static bool HintShown(RoundPhase phase, float elapsed) =>
@@ -58,7 +67,7 @@ namespace Swarm.Game
                 shownSecond = second;
                 score = $"{Clock(second)}   best {Clock(bestSeconds)}";
                 bugs = BugsLine(world.Count);
-                result = $"You lasted {Clock(second)} and squashed {world.Kills} bugs";
+                result = ResultLine(second, world.Kills);
             }
         }
 
@@ -122,9 +131,9 @@ namespace Swarm.Game
                 float margin = 4f * unit;
                 float left = region.x + margin;
                 float width = region.width - (2f * margin);
-                top = Label("Game over", left, Mathf.Max(top + (8f * text), Screen.height * 0.35f), width, 11f * text);
+                top = Label(GameOver, left, Mathf.Max(top + (8f * text), Screen.height * 0.35f), width, 11f * text);
                 top = Label(result, left, top + (2f * unit), width, 5f * text);
-                Label("Tap, Space or Enter to play again", left, top + (5f * unit), width, 6f * text);
+                Label(PlayAgain, left, top + (5f * unit), width, 6f * text);
             }
         }
 
@@ -153,7 +162,9 @@ namespace Swarm.Game
                 Fill(new Rect(card.x, card.y, 1.2f * unit, card.height), palette.Accent);
                 float left = card.x + (2f * unit);
                 float width = card.width - (4f * unit);
-                WeaponForm form = upgrades.IsEvolving ? upgrades.OfferedForm(i) : FormOf(upgrades, kind);
+                WeaponForm form = UpgradeCards.Form(upgrades, i);
+                // The number key that picks this card, in its corner.
+                Label(UpgradeCards.Key(i), left, card.y + (0.8f * text), 4f * text, 4f * text);
                 Label(UpgradeCards.Name(kind, form), left, card.y + (1.5f * text), width, 6.5f * text);
                 Label(UpgradeCards.Description(kind, form), left, card.y + (9.5f * text), width, 4f * text);
 
@@ -162,9 +173,6 @@ namespace Swarm.Game
                 Label(cardProgress[i], left, card.y + (level * text), width, 3.6f * text);
             }
         }
-
-        private static WeaponForm FormOf(Upgrades upgrades, UpgradeKind kind) =>
-            Upgrades.IsWeapon(kind) ? upgrades.FormOf(kind) : WeaponForm.Basic;
 
         // A new round starts counting choices again, so check the round too.
         private void BuildCards(Upgrades upgrades)

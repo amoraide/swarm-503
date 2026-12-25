@@ -1,3 +1,4 @@
+using System.Globalization;
 using Swarm.Simulation;
 
 namespace Swarm.Game
@@ -54,6 +55,21 @@ namespace Swarm.Game
 
         public static string Description(UpgradeKind kind, WeaponForm form = WeaponForm.Basic) =>
             form == WeaponForm.Basic ? Descriptions[(int)kind] : FormDescriptions[(int)form];
+
+        /// <summary>The form that a card is about: the one offered, or the one the weapon has.</summary>
+        public static WeaponForm Form(Upgrades upgrades, int offer)
+        {
+            UpgradeKind kind = upgrades.Offer(offer);
+            if (upgrades.IsEvolving)
+            {
+                return upgrades.OfferedForm(offer);
+            }
+
+            return Upgrades.IsWeapon(kind) ? upgrades.FormOf(kind) : WeaponForm.Basic;
+        }
+
+        /// <summary>The number key that picks a card.</summary>
+        public static string Key(int offer) => (offer + 1).ToString(CultureInfo.InvariantCulture);
 
         /// <summary>The title above the cards.</summary>
         public static string Title(Upgrades upgrades) =>

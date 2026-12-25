@@ -6,7 +6,7 @@ A survivors-style arcade game for phone and desktop browsers. You are a server, 
 
 It needs Safari 16.4 or a recent version of another browser.
 
-Drag anywhere to move, or use the arrow keys or WASD. Weapons fire on their own. Every 10 seconds, or sooner with enough kills, pick one of three random power-ups: a weapon, attack speed, move speed, more health or armour. Rarely, when you are hurt, one of them heals you completely. Each pick also heals a little and makes every weapon 10% stronger.
+Drag anywhere to move, or use the arrow keys or WASD. Weapons fire on their own. Tap a card, or press its number (1 to 3), to take a power-up. Every 10 seconds, or sooner with enough kills, pick one of three random power-ups: a weapon, attack speed, move speed, more health or armour. Rarely, when you are hurt, one of them heals you completely. Each pick also heals a little and makes every weapon 10% stronger.
 
 Upgrades never run out. After level 5 a weapon evolves, and you choose its form for the rest of the round:
 
@@ -21,6 +21,8 @@ Upgrades never run out. After level 5 a weapon evolves, and you choose its form 
 Evolved weapons glow at level 10 and burn at level 14. After that, only their damage keeps growing.
 
 Tap the button in the top right corner, or press P, to pause and see your numbers and those of every bug met so far. Tap anywhere to continue. When a round is over, tap, or press Space or Enter, to play again.
+
+The game is visual, and playing it needs sight. A screen reader is told its name, the power-ups on offer with their keys, and the result of a round.
 
 You can play without an account and without a connection. If you sign in, finished rounds are saved, and you choose whether to be on the [leaderboard](https://amoraide.dev/swarm-503-leaderboards.html). You can change that under your name in the bar. A round you leave is not saved. The game always shows whether rounds are being saved.
 

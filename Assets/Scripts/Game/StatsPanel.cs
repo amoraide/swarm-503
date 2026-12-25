@@ -11,6 +11,9 @@ namespace Swarm.Game
     /// </summary>
     public sealed class StatsPanel
     {
+        /// <summary>The line at the bottom: how to go on.</summary>
+        public const string Footer = "Press P or tap to keep playing";
+
         private const float RowHeight = 4.3f;
         private const float TextSize = 4f;
         private const float HeadingSize = 4.8f;
@@ -88,7 +91,7 @@ namespace Swarm.Game
 
             StatsLayout layout = StatsLayout.Fit(region, textScale);
             Label("Paused", layout.Title, 7f * layout.Line, TextAnchor.MiddleCenter);
-            Label("Tap anywhere to keep playing", layout.Footer, 4.5f * layout.Line, TextAnchor.MiddleCenter);
+            Label(Footer, layout.Footer, 4.5f * layout.Line, TextAnchor.MiddleCenter);
             DrawPlayer(layout.Player, layout.Line);
             DrawBugs(layout.Bugs, layout.Line);
         }
