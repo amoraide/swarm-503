@@ -16,7 +16,7 @@ const panel = page.slice(page.indexOf('<dialog id="more"'), page.indexOf('</dial
 function load({ inRound = true, answer = false } = {}) {
   const listeners = {};
   const on = (owner) => (type, listener) => (listeners[`${owner} ${type}`] ??= []).push(listener);
-  const state = { asked: 0, open: false, focused: false, changed: null };
+  const state = { asked: 0, open: false, focused: false, isHeld: false, changed: null };
   const isPanelInBar = bar.includes('<dialog id="more"');
   const header = {
     hidden: false,
@@ -32,6 +32,7 @@ function load({ inRound = true, answer = false } = {}) {
   vm.runInNewContext(script, {
     window: { addEventListener: on('window') },
     document: {
+      documentElement: { toggleAttribute: (name, isOn) => name === 'data-bar-hold' && (state.isHeld = isOn) },
       querySelector: (selector) => (selector === 'header' ? header : selector === 'dialog[open]' && state.open ? elements.more : null),
       getElementById: (id) => elements[id],
     },
@@ -94,6 +95,16 @@ describe('account', () => {
   test('the name opens the panel, and is hidden until someone is signed in', () => {
     assert.match(bar, /<button class="account" id="account-open" type="button" popovertarget="account-panel" hidden>/);
     assert.match(bar, /id="account-panel" role="dialog" aria-label="Account" popover>/);
+  });
+});
+
+describe('bar', () => {
+  test('has the links of the shared copy, with this game marked', () => {
+    const shared = lines(read('nav.html')).join('\n');
+    const own = lines(bar.slice(bar.indexOf('<nav aria-label="Main">'), bar.indexOf('</nav>') + '</nav>'.length)).join('\n');
+    assert.equal(own.replace(/ aria-current="[^"]*"/g, ''), shared);
+    assert.match(own, /<button [^>]*aria-current="true">Projects</);
+    assert.match(own, /<a href="https:\/\/game\.amoraide\.dev\/" aria-current="page">Play</);
   });
 });
 
@@ -192,6 +203,75 @@ describe('when play resumes', () => {
     const { state, setHidden } = load();
     setHidden(false);
     assert.equal(state.focused, false);
+  });
+});
+
+describe('the hosted bar', () => {
+  const HOSTED = 'https://amoraide.dev/shared/bar.js';
+
+  test('may not change the bar during play, and may when the game stops', () => {
+    const { state, setHidden } = load();
+    setHidden(true);
+    assert.equal(state.isHeld, true);
+    setHidden(false);
+    assert.equal(state.isHeld, false);
+  });
+
+  test('is the only script from elsewhere that the policy allows', () => {
+    const scripts = page.match(/script-src ([^;]*);/)[1].split(' ');
+    assert.deepEqual(scripts, ["'self'", "'wasm-unsafe-eval'", HOSTED]);
+  });
+
+  test('is asked for only once the page has loaded', () => {
+    const [, bar] = page.match(/<script src="shared-bar\.js" data-bar="([^"]*)"><\/script>/);
+    const added = [];
+    let loaded;
+    vm.runInNewContext(read('shared-bar.js'), {
+      addEventListener: (type, listener) => type === 'load' && (loaded = listener),
+      document: { currentScript: { dataset: { bar } }, createElement: () => ({}), head: { append: (one) => added.push(one.src) } },
+    });
+    assert.deepEqual(added, []);
+    loaded();
+    assert.deepEqual(added, [HOSTED]);
+  });
+
+  test('every script of the page is in the published archive', () => {
+    const publish = readFileSync(new URL('../../scripts/publish.sh', import.meta.url), 'utf8');
+    const packed = publish.match(/-C Build\/release (.*)/)[1].split(' ');
+    for (const [, name] of page.matchAll(/<script src="([\w-]+\.js)"/g)) assert.ok(packed.includes(name), `${name} is missing`);
+  });
+
+  /** start-game.js with Unity already running. Returns what the page looks like after an error. */
+  async function start(error) {
+    const status = { style: {}, textContent: '' };
+    const header = { hidden: true };
+    const held = [];
+    let report;
+    vm.runInNewContext(read('start-game.js'), {
+      window: { addEventListener: (_, listener) => (report = listener) },
+      document: {
+        documentElement: { setAttribute: (name) => held.push(name) },
+        getElementById: (id) => (id === 'status' ? status : { addEventListener() {} }),
+        querySelector: () => header,
+      },
+      createUnityInstance: () => Promise.resolve({}),
+    });
+    await new Promise(setImmediate);
+    if (error) report(error);
+    return { status, header, held };
+  }
+
+  test('is held from the first round on', async () => {
+    assert.deepEqual((await start()).held, ['data-bar-hold']);
+  });
+
+  test('cannot cover the game with an error, but the game itself still can', async () => {
+    const hosted = await start({ message: 'Script error.', filename: '', error: null });
+    assert.equal(hosted.status.textContent, '');
+    assert.equal(hosted.header.hidden, true);
+    const own = await start({ message: 'Uncaught Error: broken', filename: 'https://game.amoraide.dev/Build/release.framework.js', error: {} });
+    assert.match(own.status.textContent, /broken/);
+    assert.equal(own.header.hidden, false);
   });
 });
 

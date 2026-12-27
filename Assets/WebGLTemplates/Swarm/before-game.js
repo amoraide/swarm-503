@@ -36,7 +36,9 @@ header.addEventListener('click', (event) => {
 });
 
 // The game hides the bar when play goes on. The panel closes with it, and focus goes back to the game.
+// The hosted bar.js changes nothing while data-bar-hold is set. start-game.js sets it for the first round.
 new MutationObserver(() => {
+  document.documentElement.toggleAttribute('data-bar-hold', header.hidden);
   if (!header.hidden) return;
   more.close();
   document.getElementById('game').focus({ preventScroll: true });
