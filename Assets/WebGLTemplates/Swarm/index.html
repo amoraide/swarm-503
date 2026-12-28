@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://auth.amoraide.dev https://scores.amoraide.dev; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://amoraide.dev/shared/bar.js; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://auth.amoraide.dev https://scores.amoraide.dev; base-uri 'none'; form-action 'none'">
 <title>Swarm 503</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='5' y='2' width='22' height='28' rx='3' fill='%23a3186f'/%3E%3Cpath d='M9 9h9M9 16h9M9 23h9M22 9h2M22 16h2M22 23h2' stroke='%23fafbfb' stroke-width='3'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="design-system.css">
@@ -81,6 +81,10 @@
         <li><a href="https://amoraide.dev/swarm-503-leaderboards.html">Leaderboards</a></li>
         <li><a href="https://game.amoraide.dev/" aria-current="page">Play</a></li>
       </ul>
+      <p id="menu-life-in-the-uk">Life in the UK</p>
+      <ul aria-labelledby="menu-life-in-the-uk">
+        <li><a href="https://amoraide.dev/life-in-the-uk/">Open Life in the UK</a></li>
+      </ul>
     </div>
   </nav>
   <a class="account" id="account-sign-in">Sign in</a>
@@ -131,6 +135,12 @@
           </ul>
         </div>
         <div>
+          <p id="footer-life-in-the-uk">Life in the UK</p>
+          <ul aria-labelledby="footer-life-in-the-uk">
+            <li><a href="https://amoraide.dev/life-in-the-uk/">Open Life in the UK</a></li>
+          </ul>
+        </div>
+        <div>
           <p id="footer-account">Account</p>
           <ul aria-labelledby="footer-account">
             <li><a href="https://auth.amoraide.dev/">Your account</a></li>
@@ -157,7 +167,8 @@
   </form>
 </dialog>
 <script src="before-game.js"></script>
-<!-- scripts/set-addresses.sh fills in both addresses. -->
+<!-- scripts/set-addresses.sh fills in the addresses. -->
+<script src="shared-bar.js" data-bar="https://amoraide.dev/shared/bar.js"></script>
 <script src="account.js" data-sign-in="https://auth.amoraide.dev" data-service="https://scores.amoraide.dev"></script>
 <script src="Build/{{{ LOADER_FILENAME }}}"></script>
 <script src="start-game.js"></script>

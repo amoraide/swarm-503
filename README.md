@@ -63,7 +63,7 @@ Add `?stress=500` to the address for 500 bugs at once, every weapon and no damag
 | `Assets/Plugins/WebGL` | How the game reads the settings and shows the bar |
 | `Lint` | A project used only to run the analyzers |
 
-In the web page, `before-game.js` and `start-game.js` load the game, and `account.js` does signing in, saving rounds and the leaderboard question.
+In the web page, `before-game.js` and `start-game.js` load the game, `shared-bar.js` updates the links in the bar and footer, and `account.js` does signing in, saving rounds and the leaderboard question.
 
 ## Design notes
 
@@ -71,8 +71,8 @@ In the web page, `before-game.js` and `start-game.js` load the game, and `accoun
 - A round belongs to whoever was signed in when it started. If someone else is signed in when it ends, it is not saved. If nobody was signed in, it goes to whoever signs in before the end.
 - Scores come from a browser, so they can be faked. The service refuses impossible ones, and nothing of value depends on them.
 - `DesignSystem.cs`, `design-system.css` and `theme.js` are copies from my design system project. Change them there.
-- `footer.html` is the shared footer, copied from my design system project. `index.html` repeats it word for word, and a test compares them.
-- The bar is the same as on my other sites, so a change to its links belongs there too. It is hidden during play.
+- `nav.html` and `footer.html` are the shared bar and footer, copied from my design system project. `index.html` repeats them, and a test compares them.
+- The bar is hidden during play. Once the page has loaded, `shared-bar.js` asks for `https://amoraide.dev/shared/bar.js`, which brings the links in the bar and footer up to date without a new version of the game. It waits while someone plays, and without it the page keeps its own copies.
 - Settings is part of the web page, not drawn by the game, so it works like on my websites and adds almost nothing to the download.
 - Bug colours belong to the game. They must stay clear of every colour the player can choose, and `LookTests` checks that.
 - Less motion removes flashes and the growing blast wave, and fades the moving grid. It never changes the rules.

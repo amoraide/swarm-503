@@ -6,7 +6,9 @@ document.getElementById('game').addEventListener('pointerup', () => {
 
 const status = document.getElementById('status');
 const fail = (message) => { document.querySelector('header').hidden = false; status.hidden = false; status.style.display = 'grid'; status.textContent = 'Something went wrong:\n' + message; };
-window.addEventListener('error', (e) => fail(e.message));
+// The browser hides what went wrong in a script from another site. The only one is the hosted bar, which the game can do without.
+const isHostedBar = (e) => e.message.startsWith('Script error') && !e.filename && !e.error;
+window.addEventListener('error', (e) => isHostedBar(e) || fail(e.message));
 if (typeof createUnityInstance === 'undefined') fail('the loader did not load');
 else createUnityInstance(document.getElementById('game'), {
   dataUrl: 'Build/{{{ DATA_FILENAME }}}',
@@ -19,5 +21,9 @@ else createUnityInstance(document.getElementById('game'), {
   devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
   autoSyncPersistentDataPath: true,
 }, (p) => { status.textContent = 'Loading ' + Math.round(p * 100) + '%'; })
-  .then(() => { status.style.display = 'none'; })
+  .then(() => {
+    status.style.display = 'none';
+    // The first round has begun. From here on before-game.js follows the bar.
+    if (document.querySelector('header').hidden) document.documentElement.setAttribute('data-bar-hold', '');
+  })
   .catch((e) => fail(String(e)));
